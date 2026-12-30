@@ -236,6 +236,7 @@
     h += '<div class="opt-label">الكمية</div><div class="qty"><button data-qty="-1" aria-label="أقل">−</button><span id="qtyVal">' + ui.qty + '</span><button data-qty="1" aria-label="أكتر">+</button></div>';
     h += '<div class="total-row"><span>الإجمالي</span><b id="pdTotal">' + money(total) + '</b></div>';
     h += '<button class="btn btn-wa" id="orderBtn">اطلب على واتساب</button>';
+    h += '<button class="btn btn-ghost" id="shareBtn" style="margin-top:10px">شارك الصنف ↗</button>';
     h += '<a class="btn btn-ghost" style="margin-top:10px" href="https://wa.me/' + waNum() + '" target="_blank" rel="noopener">كلمني على واتساب</a>';
     h += '</div></div>';
 
@@ -393,6 +394,8 @@
     });
     var orderBtn = document.getElementById('orderBtn');
     if (orderBtn) orderBtn.addEventListener('click', function () { orderOnWhatsApp(p); });
+    var shareBtn = document.getElementById('shareBtn');
+    if (shareBtn) shareBtn.addEventListener('click', function () { shareProduct(p); });
 
     loadReviews(p.id);
     var form = document.getElementById('rvForm');
@@ -448,6 +451,38 @@
           '<div class="review-date">' + esc(fmtDate(rv.created_at)) + '</div></div>';
       }).join('');
     });
+  }
+
+
+  function productUrl(p) {
+    return (cfg.SITE_URL || location.origin + location.pathname) + '#/product/' + p.id;
+  }
+  function shareProduct(p) {
+    var d = discountOf(p);
+    var price = d ? d.now : Number(p.price) || 0;
+    var text = p.name + ' من مطبخ توتا — ' + money(price) + (p.unit ? ' / ' + p.unit : '');
+    var url = productUrl(p);
+    var img = (p.images && p.images[0]) ? p.images[0] : '';
+    if (img && navigator.canShare && window.File) {
+      fetch(img, { mode: 'cors' }).then(function (r) { return r.blob(); }).then(function (blob) {
+        var file = new File([blob], 'tota.jpg', { type: blob.type || 'image/jpeg' });
+        if (navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], text: text + '\n' + url, title: p.name }).catch(function () { openShareLink(text, url); });
+          return;
+        }
+        openShareLink(text, url);
+      }).catch(function () { openShareLink(text, url); });
+      return;
+    }
+    if (navigator.share) {
+      navigator.share({ title: p.name, text: text, url: url }).catch(function () { openShareLink(text, url); });
+      return;
+    }
+    openShareLink(text, url);
+  }
+  function openShareLink(text, url) {
+    var wa = 'https://wa.me/?text=' + encodeURIComponent(text + '\n' + url);
+    window.open(wa, '_blank');
   }
 
   function orderOnWhatsApp(p) {
