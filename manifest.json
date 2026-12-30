@@ -1,0 +1,18 @@
+{
+  "name": "مطبخ توتا",
+  "short_name": "مطبخ توتا",
+  "description": "حلويات بيتي ووصفات مصرية — تورت وجاتوهات وكاب كيك وحلويات شرقية وغربية.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FDEAF3",
+  "theme_color": "#8B0F3D",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

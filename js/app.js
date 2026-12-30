@@ -1,0 +1,518 @@
+/* مطبخ توتا — واجهة العميل */
+(function () {
+  'use strict';
+  var cfg = window.TOTA_CONFIG || {};
+  var app = document.getElementById('app');
+  var sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+  var state = { categories: [], products: [], works: [], recipes: [], ready: false, error: null, search: '' };
+  var ui = { gal: 0, size: 0, qty: 1, servings: 4 };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function money(n) {
+    var v = Number(n) || 0;
+    return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(v) + ' ج.م';
+  }
+  function fmtDate(d) {
+    try { return new Date(d).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' }); }
+    catch (e) { return ''; }
+  }
+  function waNum() { return String(cfg.WHATSAPP || '201142307953').replace(/\D/g, ''); }
+  function ph(text) {
+    var t = String(text || 'مطبخ توتا').slice(0, 14);
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600">' +
+      '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FDEAF3"/><stop offset="1" stop-color="#F6C6DC"/></linearGradient></defs>' +
+      '<rect width="600" height="600" fill="url(#g)"/>' +
+      '<text x="300" y="330" font-family="Cairo,Arial,sans-serif" font-size="46" fill="#8B0F3D" text-anchor="middle">' + esc(t) + '</text></svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+  function imgOf(p) {
+    if (p && p.images && p.images.length && p.images[0]) return p.images[0];
+    return ph(p && p.name);
+  }
+  function discountOf(p) {
+    var pct = Number(p && p.discount_percent) || 0;
+    if (!pct) return null;
+    if (p.discount_ends_at && new Date(p.discount_ends_at).getTime() < Date.now()) return null;
+    var base = Number(p.price) || 0;
+    var now = Math.round(base * (100 - pct)) / 100;
+    return { pct: pct, base: base, now: now, endsAt: p.discount_ends_at };
+  }
+  function priceBlock(p) {
+    var d = discountOf(p);
+    if (d) {
+      return '<span class="price-now">' + money(d.now) + '</span><span class="price-old">' + money(d.base) + '</span>';
+    }
+    return '<span class="price-now">' + money(p.price) + '</span>';
+  }
+  function stars(n) {
+    var s = '';
+    for (var i = 1; i <= 5; i++) s += (i <= n ? '★' : '☆');
+    return '<span class="stars">' + s + '</span>';
+  }
+
+  /* ---------- data ---------- */
+  function loadAll() {
+    return Promise.all([
+      sb.from('categories').select('*').eq('is_active', true).order('sort_order', { ascending: true }),
+      sb.from('products').select('*').eq('is_active', true).order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
+      sb.from('works').select('*').eq('is_active', true).order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
+      sb.from('recipes').select('*').eq('is_active', true).order('sort_order', { ascending: true }).order('created_at', { ascending: false })
+    ]).then(function (res) {
+      var err = res.map(function (r) { return r.error; }).filter(Boolean)[0];
+      if (err) throw err;
+      state.categories = res[0].data || [];
+      state.products = res[1].data || [];
+      state.works = res[2].data || [];
+      state.recipes = res[3].data || [];
+      state.ready = true;
+    }).catch(function (e) {
+      state.error = e && (e.message || e.hint) ? (e.message || e.hint) : 'تعذر تحميل البيانات';
+      state.ready = true;
+    });
+  }
+
+  /* ---------- shared bits ---------- */
+  function header() {
+    return '<header class="topbar">' +
+      '<a class="brand" href="#/home">' +
+      '<img src="assets/logo.png" alt="مطبخ توتا">' +
+      '<span class="brand-txt"><span class="brand-name">مطبخ توتا</span><span class="brand-sub">حلويات بيتي ووصفات مصرية</span></span>' +
+      '</a>' +
+      '<div class="topbar-actions">' +
+      '<a class="icon-btn" href="https://wa.me/' + waNum() + '" target="_blank" rel="noopener" aria-label="واتساب">💬</a>' +
+      '</div></header>';
+  }
+  function searchBox() {
+    return '<div class="search-wrap"><input id="q" type="search" inputmode="search" placeholder="بتدور على إيه؟ تورت، كاب كيك، كنافة…" value="' + esc(state.search) + '">' +
+      '<span class="search-ico">🔍</span></div>';
+  }
+  function catName(id) {
+    var c = state.categories.filter(function (x) { return x.id === id; })[0];
+    return c ? c.name : '';
+  }
+  function productCard(p) {
+    var d = discountOf(p);
+    return '<a class="card" href="#/product/' + p.id + '">' +
+      (d ? '<span class="badge">خصم ' + d.pct + '%</span>' : (p.is_featured ? '<span class="badge feat">مميز</span>' : '')) +
+      '<div class="thumb"><img loading="lazy" src="' + esc(imgOf(p)) + '" alt="' + esc(p.name) + '"></div>' +
+      '<div class="card-body"><div class="card-name">' + esc(p.name) + '</div>' +
+      '<div class="card-unit">' + esc(p.unit || '') + '</div>' +
+      '<div class="card-price">' + priceBlock(p) + '</div></div></a>';
+  }
+  function emptyBox(icon, text) {
+    return '<div class="empty"><span class="big">' + icon + '</span>' + text + '</div>';
+  }
+
+  /* ---------- views ---------- */
+  function viewHome() {
+    var q = state.search.trim();
+    var list = state.products;
+    if (q) {
+      list = list.filter(function (p) {
+        return (p.name + ' ' + (p.description || '') + ' ' + catName(p.category_id)).indexOf(q) > -1;
+      });
+    }
+    var featured = list.filter(function (p) { return p.is_featured; });
+    var shown = featured.length ? featured : list;
+    var works = state.works.slice(0, 8);
+    var recipes = state.recipes.slice(0, 4);
+    var h = header() + searchBox();
+    if (state.error) h += '<div class="err-box">فيه مشكلة في تحميل البيانات: ' + esc(state.error) + '</div>';
+
+    if (q) {
+      h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>نتيجة البحث</h2></div>';
+      h += list.length ? '<div class="grid">' + list.map(productCard).join('') + '</div>' : emptyBox('🔍', 'مفيش صنف بالاسم ده. جرّب كلمة تانية.');
+      h += '</section>';
+      return h;
+    }
+
+    h += '<div class="hero"><h1>حلويات معمولة بإيد بيتي…<br>وطعم يفتح النفس</h1>' +
+      '<p>تورت وجاتوهات وكاب كيك وحلويات شرقية وغربية — اطلب على واتساب والطلب يوصلك زي ما تحب.</p>' +
+      '<div class="hero-tags"><span>🍰 طازة كل يوم</span><span>🧁 كاب كيك</span><span>🎁 بوكسات مناسبات</span></div></div>';
+
+    h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>الأقسام</h2>' +
+      '<a class="link-more" href="#/categories">شوف الكل</a></div>';
+    h += state.categories.length
+      ? '<div class="cats">' + state.categories.map(function (c) {
+          var n = state.products.filter(function (p) { return p.category_id === c.id; }).length;
+          return '<a class="cat-card" href="#/category/' + c.id + '"><div class="cat-ico">' + esc(c.icon || '🍰') + '</div>' +
+            '<div class="cat-name">' + esc(c.name) + '</div><div class="cat-count">' + n + ' صنف</div></a>';
+        }).join('') + '</div>'
+      : emptyBox('🧁', 'الأقسام هتظهر هنا أول ما تتضاف من لوحة التحكم.');
+    h += '</section>';
+
+    h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>' + (featured.length ? 'أصناف مميزة' : 'أصنافنا') + '</h2>' +
+      '<a class="link-more" href="#/categories">كل الأصناف</a></div>';
+    h += shown.length ? '<div class="grid">' + shown.slice(0, 8).map(productCard).join('') + '</div>' : emptyBox('🍰', 'لسه مفيش أصناف. أول ما تضيفها من لوحة التحكم هتظهر هنا.');
+    h += '</section>';
+
+    if (works.length) {
+      h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>آخر أعمالي</h2>' +
+        '<a class="link-more" href="#/works">شوف الكل</a></div><div class="works-strip">' +
+        works.map(function (w) {
+          return '<a href="#/works"><img loading="lazy" src="' + esc(w.image) + '" alt="' + esc(w.caption || 'من أعمال مطبخ توتا') + '"></a>';
+        }).join('') + '</div></section>';
+    }
+
+    if (recipes.length) {
+      h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>وصفات مصرية</h2>' +
+        '<a class="link-more" href="#/recipes">كل الوصفات</a></div><div class="grid">' +
+        recipes.map(recipeCard).join('') + '</div></section>';
+    }
+
+    h += '<div class="footer">مطبخ توتا — حلويات بيتي ووصفات مصرية<br>للطلب: <span dir="ltr">01142307953</span></div>';
+    return h;
+  }
+
+  function viewCategories() {
+    var h = header() + searchBox();
+    h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>كل الأقسام</h2></div>';
+    h += state.categories.length
+      ? '<div class="cats">' + state.categories.map(function (c) {
+          var n = state.products.filter(function (p) { return p.category_id === c.id; }).length;
+          return '<a class="cat-card" href="#/category/' + c.id + '"><div class="cat-ico">' + esc(c.icon || '🍰') + '</div>' +
+            '<div class="cat-name">' + esc(c.name) + '</div><div class="cat-count">' + n + ' صنف</div></a>';
+        }).join('') + '</div>'
+      : emptyBox('🧁', 'لسه مفيش أقسام.');
+    h += '</section>';
+    h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>كل الأصناف</h2></div>';
+    h += state.products.length ? '<div class="grid">' + state.products.map(productCard).join('') + '</div>' : emptyBox('🍰', 'لسه مفيش أصناف.');
+    h += '</section>';
+    return h;
+  }
+
+  function viewCategory(id) {
+    var c = state.categories.filter(function (x) { return x.id === id; })[0];
+    var list = state.products.filter(function (p) { return p.category_id === id; });
+    var h = header() + '<a class="back" href="#/categories">→ كل الأقسام</a>';
+    h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>' +
+      esc(c ? (c.icon ? c.icon + ' ' : '') + c.name : 'القسم') + '</h2><span class="link-more">' + list.length + ' صنف</span></div>';
+    h += list.length ? '<div class="grid">' + list.map(productCard).join('') + '</div>' : emptyBox('🍰', 'مفيش أصناف في القسم ده دلوقتي.');
+    h += '</section>';
+    return h;
+  }
+
+  function viewProduct(id) {
+    var p = state.products.filter(function (x) { return x.id === id; })[0];
+    if (!p) return header() + emptyBox('🤔', 'الصنف ده مش موجود أو اتشال.') + '<div style="text-align:center;margin-top:14px"><a class="back" href="#/home">→ الرئيسية</a></div>';
+    var imgs = (p.images && p.images.length) ? p.images : [ph(p.name)];
+    if (ui.gal >= imgs.length) ui.gal = 0;
+    var sizes = Array.isArray(p.sizes) ? p.sizes.filter(function (s) { return s && (s.label || s.price); }) : [];
+    var d = discountOf(p);
+    var basePrice = sizes.length ? Number(sizes[Math.min(ui.size, sizes.length - 1)].price) || 0 : Number(p.price) || 0;
+    var unit = sizes.length ? (sizes[Math.min(ui.size, sizes.length - 1)].label || p.unit || '') : (p.unit || '');
+    var unitPrice = d ? Math.round(basePrice * (100 - d.pct)) / 100 : basePrice;
+    var total = unitPrice * ui.qty;
+
+    var h = header() + '<a class="back" href="#/category/' + esc(p.category_id || '') + '">→ ' + esc(catName(p.category_id) || 'رجوع') + '</a>';
+    h += '<div class="pd"><div class="gallery">';
+    h += '<div class="gallery-main"><img id="galImg" src="' + esc(imgs[ui.gal]) + '" alt="' + esc(p.name) + '">';
+    if (imgs.length > 1) {
+      h += '<button class="gal-arrow prev" data-gal="-1" aria-label="السابق">›</button><button class="gal-arrow next" data-gal="1" aria-label="التالي">‹</button>';
+    }
+    h += '<div class="gal-dots">' + imgs.map(function (_, i) { return '<i class="' + (i === ui.gal ? 'on' : '') + '"></i>'; }).join('') + '</div></div>';
+    if (imgs.length > 1) {
+      h += '<div class="gal-thumbs">' + imgs.map(function (src, i) {
+        return '<img data-thumb="' + i + '" class="' + (i === ui.gal ? 'on' : '') + '" src="' + esc(src) + '" alt="">';
+      }).join('') + '</div>';
+    }
+    h += '</div><div class="pd-info">';
+    h += '<h1 class="pd-title">' + esc(p.name) + '</h1>';
+    if (p.description) h += '<p class="pd-desc">' + esc(p.description) + '</p>';
+    h += '<div class="pd-price"><span class="now" id="pdPrice">' + money(unitPrice) + '</span>' + (d ? '<span class="old">' + money(basePrice) + '</span>' : '') + '</div>';
+    h += '<div class="pd-unit" id="pdUnit">' + esc(unit) + (sizes.length ? '' : ' — السعر للوحدة') + '</div>';
+    if (d) {
+      h += '<div class="disc-strip">🔥 خصم ' + d.pct + '%' + (d.endsAt ? ' لحد ' + esc(fmtDate(d.endsAt)) : '') + ' — العرض ساري لفترة محدودة</div>';
+    }
+    if (sizes.length) {
+      h += '<div class="opt-label">اختار الحجم</div><div class="sizes">' + sizes.map(function (s, i) {
+        return '<button class="size-btn ' + (i === ui.size ? 'on' : '') + '" data-size="' + i + '">' + esc(s.label || 'مقاس') + '<small>' + money(s.price) + '</small></button>';
+      }).join('') + '</div>';
+    }
+    h += '<div class="opt-label">الكمية</div><div class="qty"><button data-qty="-1" aria-label="أقل">−</button><span id="qtyVal">' + ui.qty + '</span><button data-qty="1" aria-label="أكتر">+</button></div>';
+    h += '<div class="total-row"><span>الإجمالي</span><b id="pdTotal">' + money(total) + '</b></div>';
+    h += '<button class="btn btn-wa" id="orderBtn">اطلب على واتساب</button>';
+    h += '<a class="btn btn-ghost" style="margin-top:10px" href="https://wa.me/' + waNum() + '" target="_blank" rel="noopener">كلمني على واتساب</a>';
+    h += '</div></div>';
+
+    h += '<section class="reviews" id="reviewsBox"><div class="section-head"><h2 class="section-title"><span class="dot"></span>تقييمات العملاء</h2></div><div id="reviewsList">جاري التحميل…</div>' +
+      '<form class="rv-form" id="rvForm"><div class="field"><label>اسمك</label><input name="name" maxlength="60" required placeholder="مثال: منى"></div>' +
+      '<div class="field"><label>تقييمك</label><div class="star-pick" id="starPick">' +
+      [5, 4, 3, 2, 1].map(function (n) { return '<button type="button" data-star="' + n + '">★</button>'; }).join('') +
+      '</div><input type="hidden" name="rating" value="5"></div>' +
+      '<div class="field"><label>تعليقك</label><textarea name="comment" rows="3" maxlength="400" placeholder="إيه رأيك في الصنف؟"></textarea></div>' +
+      '<button class="btn btn-primary" type="submit">أرسل التقييم</button>' +
+      '<div id="rvMsg"></div></form></section>';
+    return h;
+  }
+
+  function recipeCard(r) {
+    return '<a class="recipe-card" href="#/recipe/' + r.id + '">' +
+      '<div class="thumb"><img loading="lazy" src="' + esc(r.image || ph(r.title)) + '" alt="' + esc(r.title) + '"></div>' +
+      '<div class="recipe-body"><div class="recipe-title">' + esc(r.title) + '</div>' +
+      '<div class="recipe-meta">' + (r.category ? '<span>🏷️ ' + esc(r.category) + '</span>' : '') +
+      (r.prep_minutes ? '<span>⏱️ ' + r.prep_minutes + ' دقيقة</span>' : '') +
+      '<span>👩‍🍳 ' + (r.base_servings || 4) + ' أفراد</span></div></div></a>';
+  }
+
+  function viewRecipes() {
+    var h = header();
+    h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>وصفات مصرية</h2></div>' +
+      '<p style="font-size:13.5px;color:#8C6A79;line-height:1.9;margin-bottom:14px">وصفات بيتي بمقادير بسيطة وخطوات سهلة — حلويات وأكل بيتي ومشروبات.</p>';
+    h += state.recipes.length ? '<div class="grid">' + state.recipes.map(recipeCard).join('') + '</div>' : emptyBox('📖', 'الوصفات بتتجهز. هنزلها هنا قريب.');
+    h += '</section>';
+    return h;
+  }
+
+  function viewRecipe(id) {
+    var r = state.recipes.filter(function (x) { return x.id === id; })[0];
+    if (!r) return header() + emptyBox('🤔', 'الوصفة دي مش موجودة.') + '<div style="text-align:center;margin-top:14px"><a class="back" href="#/recipes">→ كل الوصفات</a></div>';
+    var base = Number(r.base_servings) || 4;
+    var factor = ui.servings / base;
+    var ings = Array.isArray(r.ingredients) ? r.ingredients : [];
+    var steps = Array.isArray(r.steps) ? r.steps : [];
+    function qtyOf(ing) {
+      var q = Number(ing.qty);
+      if (!isFinite(q) || !q) return ing.qty ? esc(ing.qty) : '';
+      var v = q * factor;
+      var rounded = Math.round(v * 100) / 100;
+      return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(rounded);
+    }
+    var h = header() + '<a class="back" href="#/recipes">→ كل الوصفات</a>';
+    h += '<article class="recipe-detail">';
+    h += '<div class="recipe-hero"><img src="' + esc(r.image || ph(r.title)) + '" alt="' + esc(r.title) + '"></div>';
+    h += '<h1 class="pd-title">' + esc(r.title) + '</h1>';
+    if (r.description) h += '<p class="pd-desc">' + esc(r.description) + '</p>';
+    h += '<div class="recipe-meta" style="margin-top:10px">' + (r.category ? '<span>🏷️ ' + esc(r.category) + '</span>' : '') +
+      (r.prep_minutes ? '<span>⏱️ ' + r.prep_minutes + ' دقيقة</span>' : '') + '</div>';
+    h += '<div class="ing-head"><h2 class="section-title" style="font-size:17px"><span class="dot"></span>المقادير</h2>' +
+      '<div class="servings"><button data-serv="-1" aria-label="أقل">−</button><b id="servVal">المقادير على ' + ui.servings + ' أفراد</b><button data-serv="1" aria-label="أكتر">+</button></div></div>';
+    h += ings.length ? '<ul class="ing-list" id="ingList">' + ings.map(function (ing) {
+      return '<li><span>' + esc(ing.name || '') + '</span><b>' + qtyOf(ing) + ' ' + esc(ing.unit || '') + '</b></li>';
+    }).join('') + '</ul>' : emptyBox('🥣', 'المقادير هتتضاف قريب.');
+    h += '<div class="ing-head"><h2 class="section-title" style="font-size:17px"><span class="dot"></span>الخطوات</h2></div>';
+    h += steps.length ? '<ol class="steps">' + steps.map(function (s) { return '<li>' + esc(typeof s === 'string' ? s : (s.text || '')) + '</li>'; }).join('') + '</ol>' : emptyBox('📝', 'الخطوات هتتضاف قريب.');
+    h += '</article>';
+    return h;
+  }
+
+  function viewWorks() {
+    var h = header();
+    h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>آخر أعمالي</h2></div>' +
+      '<p style="font-size:13.5px;color:#8C6A79;line-height:1.9;margin-bottom:14px">صور من شغل مطبخ توتا — عشان تشوف الشكل قبل ما تطلب.</p>';
+    h += state.works.length ? '<div class="works-grid">' + state.works.map(function (w) {
+      return '<div class="work-item"><img loading="lazy" src="' + esc(w.image) + '" alt="' + esc(w.caption || '') + '">' +
+        (w.caption ? '<div class="work-cap">' + esc(w.caption) + '</div>' : '') + '</div>';
+    }).join('') + '</div>' : emptyBox('📸', 'لسه مفيش صور. أول ما ترفعها من لوحة التحكم هتظهر هنا.');
+    h += '</section>';
+    return h;
+  }
+
+  /* ---------- behaviour ---------- */
+  function currentRoute() {
+    var raw = (location.hash || '#/home').replace(/^#\/?/, '');
+    var parts = raw.split('/');
+    return { path: parts[0] || 'home', id: parts[1] || '' };
+  }
+
+  function render() {
+    var r = currentRoute();
+    var html = '';
+    if (!state.ready) {
+      html = '<div class="boot"><img src="assets/logo.png" alt="" class="boot-logo"><div class="boot-text">لحظة واحدة…</div></div>';
+    } else if (r.path === 'category') html = viewCategory(r.id);
+    else if (r.path === 'product') html = viewProduct(r.id);
+    else if (r.path === 'categories') html = viewCategories();
+    else if (r.path === 'recipes') html = viewRecipes();
+    else if (r.path === 'recipe') html = viewRecipe(r.id);
+    else if (r.path === 'works') html = viewWorks();
+    else html = viewHome();
+
+    app.innerHTML = html;
+    var nav = { home: 'home', categories: 'categories', category: 'categories', product: 'categories', works: 'works', recipes: 'recipes', recipe: 'recipes' }[r.path] || 'home';
+    Array.prototype.forEach.call(document.querySelectorAll('.bottomnav a'), function (a) {
+      a.classList.toggle('on', a.getAttribute('data-nav') === nav);
+    });
+    document.title = ({ home: 'مطبخ توتا | حلويات بيتي ووصفات مصرية', recipes: 'وصفات مصرية | مطبخ توتا', works: 'آخر أعمالي | مطبخ توتا', categories: 'الأصناف | مطبخ توتا' })[r.path] || 'مطبخ توتا';
+    bind(r);
+  }
+
+  function bind(r) {
+    var q = document.getElementById('q');
+    if (q) {
+      q.addEventListener('input', function () {
+        state.search = this.value;
+        var box = document.querySelector('#app');
+        var scrollY = window.scrollY;
+        render();
+        window.scrollTo(0, scrollY);
+        var nq = document.getElementById('q');
+        if (nq) { nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length); }
+      });
+    }
+    if (r.path === 'recipe') {
+      Array.prototype.forEach.call(document.querySelectorAll('[data-serv]'), function (b) {
+        b.addEventListener('click', function () {
+          var y = window.scrollY;
+          ui.servings = Math.max(1, Math.min(50, ui.servings + Number(this.getAttribute('data-serv'))));
+          render();
+          window.scrollTo(0, y);
+        });
+      });
+      return;
+    }
+    if (r.path !== 'product') return;
+    var p = state.products.filter(function (x) { return x.id === r.id; })[0];
+    if (!p) return;
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-thumb]'), function (t) {
+      t.addEventListener('click', function () {
+        ui.gal = Number(this.getAttribute('data-thumb'));
+        render();
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-gal]'), function (b) {
+      b.addEventListener('click', function () {
+        var imgs = (p.images && p.images.length) ? p.images : [ph(p.name)];
+        ui.gal = (ui.gal + Number(this.getAttribute('data-gal')) + imgs.length) % imgs.length;
+        render();
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-size]'), function (b) {
+      b.addEventListener('click', function () { ui.size = Number(this.getAttribute('data-size')); render(); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-qty]'), function (b) {
+      b.addEventListener('click', function () {
+        ui.qty = Math.max(1, Math.min(99, ui.qty + Number(this.getAttribute('data-qty'))));
+        render();
+      });
+    });
+    var orderBtn = document.getElementById('orderBtn');
+    if (orderBtn) orderBtn.addEventListener('click', function () { orderOnWhatsApp(p); });
+
+    loadReviews(p.id);
+    var form = document.getElementById('rvForm');
+    if (form) {
+      var pick = document.getElementById('starPick');
+      if (pick) {
+        Array.prototype.forEach.call(pick.querySelectorAll('button'), function (b) {
+          b.addEventListener('click', function () {
+            var n = Number(this.getAttribute('data-star'));
+            form.rating.value = n;
+            Array.prototype.forEach.call(pick.querySelectorAll('button'), function (x) {
+              x.classList.toggle('on', Number(x.getAttribute('data-star')) <= n);
+            });
+          });
+        });
+        Array.prototype.forEach.call(pick.querySelectorAll('button'), function (x) { x.classList.add('on'); });
+      }
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var msg = document.getElementById('rvMsg');
+        var data = {
+          product_id: p.id,
+          name: (form.name.value || '').trim().slice(0, 60),
+          rating: Number(form.rating.value) || 5,
+          comment: (form.comment.value || '').trim().slice(0, 400),
+          is_approved: false
+        };
+        if (!data.name) { msg.innerHTML = '<div class="notice err">اكتب اسمك الأول.</div>'; return; }
+        msg.innerHTML = '<div class="notice">بنرسل…</div>';
+        sb.from('reviews').insert(data).then(function (res) {
+          if (res.error) {
+            msg.innerHTML = '<div class="notice err">معلش، التقييم مابعتش. جرّب تاني.</div>';
+            return;
+          }
+          form.reset();
+          msg.innerHTML = '<div class="notice ok">شكرًا! تقييمك هيظهر بعد المراجعة 🙏</div>';
+        });
+      });
+    }
+  }
+
+  function loadReviews(productId) {
+    var box = document.getElementById('reviewsList');
+    if (!box) return;
+    sb.from('reviews').select('*').eq('product_id', productId).eq('is_approved', true).order('created_at', { ascending: false }).then(function (res) {
+      if (!box.isConnected) return;
+      if (res.error) { box.innerHTML = '<div class="empty">التقييمات مش متاحة دلوقتي.</div>'; return; }
+      var list = res.data || [];
+      if (!list.length) { box.innerHTML = '<div class="empty"><span class="big">⭐</span>لسه مفيش تقييمات للصنف ده. كن أول واحد يقيّمه.</div>'; return; }
+      box.innerHTML = list.map(function (rv) {
+        return '<div class="review"><div class="review-head"><span>' + esc(rv.name) + '</span>' + stars(Number(rv.rating) || 5) + '</div>' +
+          (rv.comment ? '<div class="review-body">' + esc(rv.comment) + '</div>' : '') +
+          '<div class="review-date">' + esc(fmtDate(rv.created_at)) + '</div></div>';
+      }).join('');
+    });
+  }
+
+  function orderOnWhatsApp(p) {
+    var sizes = Array.isArray(p.sizes) ? p.sizes.filter(function (s) { return s && (s.label || s.price); }) : [];
+    var chosen = sizes.length ? sizes[Math.min(ui.size, sizes.length - 1)] : null;
+    var base = chosen ? Number(chosen.price) || 0 : Number(p.price) || 0;
+    var d = discountOf(p);
+    var unit = d ? Math.round(base * (100 - d.pct)) / 100 : base;
+    var total = unit * ui.qty;
+    var img = (p.images && p.images[0]) ? p.images[0] : '';
+    var lines = [
+      'طلب من مطبخ توتا 🧁',
+      'الصنف: ' + p.name,
+      chosen ? 'الحجم: ' + (chosen.label || '') : null,
+      'الكمية: ' + ui.qty,
+      'السعر: ' + money(unit) + (ui.qty > 1 ? ' × ' + ui.qty + ' = ' + money(total) : ''),
+      d ? 'عليه خصم ' + d.pct + '%' : null,
+      img ? 'صورة الصنف: ' + img : null
+    ].filter(Boolean);
+    var text = lines.join('\n');
+    var btn = document.getElementById('orderBtn');
+    if (btn) btn.disabled = true;
+    function openWa() {
+      if (btn) btn.disabled = false;
+      window.open('https://wa.me/' + waNum() + '?text=' + encodeURIComponent(text), '_blank');
+    }
+    if (!img || !navigator.canShare) { openWa(); return; }
+    fetch(img, { mode: 'cors' }).then(function (r) { return r.blob(); }).then(function (blob) {
+      var file = new File([blob], 'tota-' + Date.now() + '.jpg', { type: blob.type || 'image/jpeg' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        if (btn) btn.disabled = false;
+        navigator.share({ files: [file], text: text, title: p.name }).catch(openWa);
+      } else {
+        openWa();
+      }
+    }).catch(openWa);
+  }
+
+  /* ---------- start ---------- */
+  window.addEventListener('hashchange', function () {
+    ui.gal = 0; ui.size = 0; ui.qty = 1;
+    window.scrollTo(0, 0);
+    render();
+  });
+
+  document.getElementById('waFloat').addEventListener('click', function (e) {
+    e.preventDefault();
+    var r = currentRoute();
+    if (r.path === 'product') {
+      var p = state.products.filter(function (x) { return x.id === r.id; })[0];
+      if (p) { orderOnWhatsApp(p); return; }
+    }
+    window.open('https://wa.me/' + waNum() + '?text=' + encodeURIComponent('أهلاً مطبخ توتا 👋 عايز أستفسر عن الطلبات'), '_blank');
+  });
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+
+  render();
+  loadAll().then(function () {
+    var r = currentRoute();
+    if (r.path === 'recipe') ui.servings = (state.recipes.filter(function (x) { return x.id === r.id; })[0] || {}).base_servings || 4;
+    render();
+  });
+})();
