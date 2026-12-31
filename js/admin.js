@@ -68,6 +68,7 @@
       '<div class="field"><label>كلمة السر</label><div class="pw-wrap"><input name="password" id="loginPw" type="password" autocomplete="current-password" required><button type="button" class="pw-eye" data-act="toggle-pw" aria-label="إظهار كلمة السر">👁</button></div></div>' +
       '<label class="switch" style="margin:2px 0 14px"><input type="checkbox" name="remember" id="rememberMe" checked> تذكرني (تفضل داخل على الجهاز ده)</label>' +
       '<button class="btn btn-primary" type="submit">دخول</button><div id="loginMsg"></div></form>' +
+      '<p style="font-size:12.5px;color:#8C6A79;text-align:center;margin-top:12px">نسيت كلمة السر؟ كلم الدعم عشان يعيد تعيينها لك.</p>' +
       '<p style="margin-top:14px"><a href="index.html" style="color:#8B0F3D;font-size:13px;font-weight:700">← رجوع للمتجر</a></p></div>';
   }
 
@@ -115,7 +116,7 @@
       '<div><div class="t1">مطبخ توتا</div><div class="t2">لوحة التحكم</div></div>' +
       '<div class="sp">' +
       '<button class="btn-sm gear" data-act="tab" data-tab="settings" title="الإعدادات" aria-label="الإعدادات">⚙ <span class="gear-txt">الإعدادات</span></button>' +
-      '<a class="btn-sm" href="index.html" target="_blank" rel="noopener">المتجر ↗</a>' +
+      '<a class="btn-sm" href="index.html">المتجر ↗</a>' +
       '<button class="btn-sm danger" data-act="signout">خروج</button></div></div>';
     var tabs = [['products', 'الأصناف'], ['categories', 'الأقسام'], ['recipes', 'الوصفات'], ['works', 'أعمالي'], ['reviews', 'التقييمات'], ['guests', 'اعرض شغلك'], ['stats', 'الإحصائيات'], ['settings', 'الإعدادات']];
     h += '<div class="tabs no-print">' + tabs.map(function (t) {
@@ -495,7 +496,7 @@
       '<div class="qu">' + esc(url) + '</div></div>' +
       '<div class="row no-print" style="justify-content:center;margin-top:14px">' +
       '<button class="btn-sm primary" data-act="print">اطبع الكارت</button>' +
-      '<a class="btn-sm" href="' + esc(url) + '" target="_blank" rel="noopener">افتح المتجر ↗</a></div></div>' +
+      '<a class="btn-sm" href="' + esc(url) + '">افتح المتجر ↗</a></div></div>' +
       '<div class="panel"><h2>بيانات المتجر</h2>' +
       '<div class="field"><label>رقم واتساب</label><input value="' + esc(cfg.WHATSAPP || '') + '" readonly></div>' +
       '<div class="field"><label>حساب الدخول</label><input value="' + esc(S.session && S.session.user ? S.session.user.email : '') + '" readonly></div>' +
@@ -507,10 +508,11 @@
       '<div class="field"><label>رقم واتساب الصفحة</label><input name="about_phone" value="' + esc(D.settings.about_phone || '') + '" dir="ltr"></div>' +
       '<button class="btn btn-primary" data-act="save-about" style="max-width:220px">حفظ الصفحة</button></div>' +
       '<div class="panel"><h2>تغيير كلمة السر</h2>' +
-      '<div class="grid3"><div class="field"><label>كلمة السر الجديدة</label><input type="password" id="pwNew" autocomplete="new-password"></div>' +
-      '<div class="field"><label>تأكيد كلمة السر</label><input type="password" id="pwNew2" autocomplete="new-password"></div>' +
+      '<div class="grid3"><div class="field"><label>كلمة السر الجديدة</label><div class="pw-wrap"><input type="password" id="pwNew" autocomplete="new-password"><button type="button" class="pw-eye" data-act="toggle-pw" data-target="pwNew" aria-label="إظهار كلمة السر">👁</button></div></div>' +
+      '<div class="field"><label>تأكيد كلمة السر</label><div class="pw-wrap"><input type="password" id="pwNew2" autocomplete="new-password"><button type="button" class="pw-eye" data-act="toggle-pw" data-target="pwNew2" aria-label="إظهار كلمة السر">👁</button></div></div>' +
       '<div class="field" style="display:flex;align-items:flex-end"><button class="btn-sm primary" data-act="change-pw" style="width:100%;padding:12px">حفظ كلمة السر</button></div></div>' +
-      '<div class="hint">لو نسيت كلمة السر، تواصل مع الدعم لإعادة تعيينها.</div></div>' +
+      '<div id="pwMsg"></div>' +
+      '<div class="hint">٨ حروف على الأقل. لو نسيت كلمة السر، تواصل مع الدعم لإعادة تعيينها.</div></div>' +
       '<div class="panel"><h2>أكواد الخصم</h2>' +
       '<div class="row" style="align-items:flex-end"><div class="field grow" style="margin:0"><label>الكود</label><input id="codeNew" placeholder="TOTA10" style="text-transform:uppercase"></div>' +
       '<div class="field" style="margin:0;max-width:110px"><label>النسبة %</label><input id="codePct" type="number" min="1" max="90" value="10"></div>' +
@@ -541,7 +543,7 @@
     if (!el) return;
     var act = el.getAttribute('data-act');
     if (act === 'toggle-pw') {
-      var inp = document.getElementById('loginPw');
+      var inp = document.getElementById(el.getAttribute('data-target') || 'loginPw');
       if (!inp) return;
       inp.type = inp.type === 'password' ? 'text' : 'password';
       el.textContent = inp.type === 'password' ? '👁' : '🙈';
@@ -618,13 +620,24 @@
     if (act === 'change-pw') {
       var p1 = (document.getElementById('pwNew').value || '');
       var p2 = (document.getElementById('pwNew2').value || '');
-      if (p1.length < 8) { showToast('كلمة السر لازم ٨ حروف على الأقل', true); return; }
-      if (p1 !== p2) { showToast('كلمتين السر مش زي بعض', true); return; }
+      var msgBox = document.getElementById('pwMsg');
+      function say(txt, ok) {
+        if (!msgBox) return;
+        msgBox.innerHTML = '<div class="notice ' + (ok ? 'ok' : 'err') + '">' + txt + '</div>';
+        msgBox.scrollIntoView({ block: 'nearest' });
+      }
+      if (!p1) { say('اكتب كلمة السر الجديدة الأول.', false); return; }
+      if (p1.length < 8) { say('كلمة السر لازم ٨ حروف على الأقل (انت كتبت ' + p1.length + ').', false); return; }
+      if (p1 !== p2) { say('كلمتين السر مش زي بعض — اكتبهم تاني بالظبط.', false); return; }
+      say('بنحفظ…', true);
       sb.auth.updateUser({ password: p1 }).then(function (res) {
-        if (res.error) { showToast('مشكلة: ' + (res.error.message || ''), true); return; }
+        if (res.error) {
+          say('ماحصلش تغيير: ' + (res.error.message || 'حاول تاني'), false);
+          return;
+        }
         document.getElementById('pwNew').value = '';
         document.getElementById('pwNew2').value = '';
-        showToast('تم تغيير كلمة السر ✓');
+        say('✅ تم تغيير كلمة السر — الكلمة الجديدة فعّالة من دلوقتي. استخدمها في الدخول المرة الجاية.', true);
       });
       return;
     }
