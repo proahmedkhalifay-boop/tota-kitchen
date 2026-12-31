@@ -437,7 +437,8 @@
     if (imgs.length > 1) {
       h += '<button class="gal-arrow prev" data-gal="-1" aria-label="السابق">›</button><button class="gal-arrow next" data-gal="1" aria-label="التالي">‹</button>';
     }
-    h += '<div class="gal-dots">' + imgs.map(function (_, i) { return '<i class="' + (i === ui.gal ? 'on' : '') + '"></i>'; }).join('') + '</div></div>';
+    if (imgs.length > 1) h += '<div class="gal-dots">' + imgs.map(function (_, i) { return '<i class="' + (i === ui.gal ? 'on' : '') + '"></i>'; }).join('') + '</div>';
+    h += '</div>';
     if (imgs.length > 1) {
       h += '<div class="gal-thumbs">' + imgs.map(function (src, i) {
         return '<img data-thumb="' + i + '" class="' + (i === ui.gal ? 'on' : '') + '" src="' + esc(src) + '" alt="">';
