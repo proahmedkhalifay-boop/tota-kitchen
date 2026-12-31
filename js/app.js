@@ -409,7 +409,7 @@
       '<input type="date" id="pickDate" class="date-input" min="' + minIso + '" max="' + maxIso + '" value="' + esc(pickVal) + '" aria-label="يوم الاستلام">' +
       '<div class="date-hint" id="pickHint" role="status">' + (pickVal
         ? '✅ ' + esc(fmtPick(pickVal))
-        : 'أقرب ميعاد متاح: ' + esc(fmtPick(minIso)) + (leadHours() ? ' — بنحتاج ' + leadHours() + ' ساعة تحضير' : '')) + '</div>';
+        : 'أقرب ميعاد متاح: ' + esc(fmtPick(minIso)) + (leadHours() ? ' — بيحتاج ' + TotaShared.arNum(leadHours()) + ' ساعة تحضير' : '')) + '</div>';
     h += '<div class="opt-label">كود خصم</div><div style="display:flex;gap:8px">' +
       '<input id="codeInput" placeholder="اكتب الكود هنا" style="flex:1;border:1px solid #F3DEE8;border-radius:12px;padding:11px 12px;font-family:inherit;font-size:14px">' +
       '<button class="size-btn" id="codeBtn" style="padding:0 16px">تطبيق</button></div><div id="codeMsg" style="font-size:12.5px;margin-top:6px;color:#8C6A79">' +
@@ -622,7 +622,7 @@
       '<input type="date" id="pickDate" class="date-input" min="' + minIso + '" max="' + maxIso + '" value="' + esc(pickVal) + '" aria-label="يوم الاستلام">' +
       '<div class="date-hint" id="pickHint" role="status">' + (pickVal
         ? '✅ ' + esc(fmtPick(pickVal))
-        : 'أقرب ميعاد متاح: ' + esc(fmtPick(minIso)) + (leadHours() ? ' — بنحتاج ' + leadHours() + ' ساعة تحضير' : '')) + '</div>';
+        : 'أقرب ميعاد متاح: ' + esc(fmtPick(minIso)) + (leadHours() ? ' — بيحتاج ' + TotaShared.arNum(leadHours()) + ' ساعة تحضير' : '')) + '</div>';
   }
   function viewCart() {
     var items = cartItems();
@@ -707,6 +707,7 @@
     else html = viewHome();
 
     app.innerHTML = html;
+    TotaShared.enhanceDates(app);
     syncCartBadge();
     document.body.classList.toggle('theme-showcase', r.path === 'showcase');
     var nav = { home: 'home', categories: 'categories', category: 'categories', product: 'categories', works: 'works', recipes: 'recipes', recipe: 'recipes', about: 'home', showcase: 'showcase', cart: 'categories' }[r.path] || 'home';

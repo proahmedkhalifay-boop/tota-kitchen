@@ -121,6 +121,7 @@
     }).join('') + '</div>';
     h += '<div id="tabBody">' + tabHTML() + '</div></div>';
     root.innerHTML = h;
+    TotaShared.enhanceDates(root);
   }
 
   function tabHTML() {
