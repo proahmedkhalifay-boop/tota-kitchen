@@ -94,3 +94,20 @@
   width:34px;height:34px;border-radius:10px;color:#8B0F3D;
 }
 .pw-eye:active{background:#FDEAF3}
+
+/* زرار الإعدادات الدايم في الهيدر */
+.btn-sm.gear{border-color:var(--gold);color:#7A5A00;background:#FFF9E8}
+.btn-sm.gear:active{background:#FFF1C9}
+@media(max-width:520px){
+  .gear-txt{display:none}
+  .btn-sm.gear{padding:8px 10px;font-size:15px}
+}
+/* على الموبايل: التابات تتلف بدل ما تتقطع */
+@media(max-width:640px){
+  .tabs{flex-wrap:wrap;overflow-x:visible;gap:6px}
+  .tabs button{padding:7px 11px;font-size:12px}
+}
+@media(min-width:641px) and (max-width:900px){
+  .tabs{-webkit-mask-image:linear-gradient(to left,transparent 0,#000 20px,#000 calc(100% - 20px),transparent 100%);
+        mask-image:linear-gradient(to left,transparent 0,#000 20px,#000 calc(100% - 20px),transparent 100%)}
+}

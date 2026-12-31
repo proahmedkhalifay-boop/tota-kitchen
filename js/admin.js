@@ -113,7 +113,9 @@
     if (!S.session) { root.innerHTML = loginHTML(); return; }
     var h = '<div class="adm-shell"><div class="adm-top"><img src="assets/logo.png" alt="">' +
       '<div><div class="t1">مطبخ توتا</div><div class="t2">لوحة التحكم</div></div>' +
-      '<div class="sp"><a class="btn-sm" href="index.html" target="_blank" rel="noopener">المتجر ↗</a>' +
+      '<div class="sp">' +
+      '<button class="btn-sm gear" data-act="tab" data-tab="settings" title="الإعدادات" aria-label="الإعدادات">⚙ <span class="gear-txt">الإعدادات</span></button>' +
+      '<a class="btn-sm" href="index.html" target="_blank" rel="noopener">المتجر ↗</a>' +
       '<button class="btn-sm danger" data-act="signout">خروج</button></div></div>';
     var tabs = [['products', 'الأصناف'], ['categories', 'الأقسام'], ['recipes', 'الوصفات'], ['works', 'أعمالي'], ['reviews', 'التقييمات'], ['guests', 'اعرض شغلك'], ['stats', 'الإحصائيات'], ['settings', 'الإعدادات']];
     h += '<div class="tabs no-print">' + tabs.map(function (t) {
