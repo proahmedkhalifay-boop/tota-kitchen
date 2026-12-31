@@ -44,7 +44,7 @@
     return '<div class="login-wrap"><img src="assets/logo.png" alt="مطبخ توتا">' +
       '<h1>لوحة تحكم مطبخ توتا</h1><p>ادخل باسم المستخدم وكلمة السر</p>' +
       '<form id="loginForm"><div class="field"><label>اسم المستخدم</label><input name="username" autocomplete="username" required placeholder="admin"></div>' +
-      '<div class="field"><label>كلمة السر</label><input name="password" type="password" autocomplete="current-password" required></div>' +
+      '<div class="field"><label>كلمة السر</label><div class="pw-wrap"><input name="password" id="loginPw" type="password" autocomplete="current-password" required><button type="button" class="pw-eye" data-act="toggle-pw" aria-label="إظهار كلمة السر">👁</button></div></div>' +
       '<button class="btn btn-primary" type="submit">دخول</button><div id="loginMsg"></div></form>' +
       '<p style="margin-top:14px"><a href="index.html" style="color:#8B0F3D;font-size:13px;font-weight:700">← رجوع للمتجر</a></p></div>';
   }
@@ -516,6 +516,13 @@
     var el = e.target.closest('[data-act]');
     if (!el) return;
     var act = el.getAttribute('data-act');
+    if (act === 'toggle-pw') {
+      var inp = document.getElementById('loginPw');
+      if (!inp) return;
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+      el.textContent = inp.type === 'password' ? '👁' : '🙈';
+      return;
+    }
     if (act === 'tab') { S.tab = el.getAttribute('data-tab'); S.editing = null; render(); return; }
     if (act === 'signout') { sb.auth.signOut().then(function () { S.session = null; render(); }); return; }
     if (act === 'new-product') { S.editing = { type: 'product', data: { images: [], sizes: [], is_active: true, sort_order: D.products.length } }; refreshTab(); return; }
@@ -719,7 +726,7 @@
       var f = e.target;
       var msg = document.getElementById('loginMsg');
       msg.innerHTML = '<div class="notice">بندخل…</div>';
-      signIn(f.username.value.trim(), f.password.value).then(function (res) {
+      signIn(f.username.value.trim(), (f.password.value || '').trim()).then(function (res) {
         if (res.error) {
           msg.innerHTML = '<div class="notice err">اسم المستخدم أو كلمة السر غلط.</div>';
           return;
