@@ -21,6 +21,10 @@
       try { sessionStorage.removeItem(k); } catch (e) {}
     }
   };
+  if (!window.supabase || !window.supabase.createClient) {
+    if (window.__totaBootFail) window.__totaBootFail('مكتبة قاعدة البيانات مش متحمّلة. اتأكد من النت وجرب تاني.');
+    return;
+  }
   var sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
     auth: { storage: rememberStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   });
@@ -1269,10 +1273,19 @@
   root.addEventListener('change', handleChange);
   root.addEventListener('submit', handleSubmit);
 
-  sb.auth.getSession().then(function (res) {
-    S.session = res.data.session;
+  /* لو الجلسة علّقت في الشبكة بنفتح شاشة الدخول بدل ما الشاشة تفضل معلّقة */
+  var sessionGuard = new Promise(function (resolve) {
+    setTimeout(function () { resolve({ data: { session: null }, timedOut: true }); }, 12000);
+  });
+  Promise.race([sb.auth.getSession(), sessionGuard]).then(function (res) {
+    S.session = (res && res.data) ? res.data.session : null;
     S.ready = true;
     boot();
+    if (window.__totaBootOk) window.__totaBootOk();
+  }).catch(function () {
+    S.session = null; S.ready = true;
+    boot();
+    if (window.__totaBootOk) window.__totaBootOk();
   });
   sb.auth.onAuthStateChange(function (_evt, session) {
     S.session = session;
