@@ -25,6 +25,7 @@ create table if not exists public.products (
   sizes jsonb not null default '[]'::jsonb,
   images text[] not null default '{}',
   discount_percent int not null default 0,
+  stock_qty integer,
   discount_ends_at timestamptz,
   is_featured boolean not null default false,
   is_active boolean not null default true,

@@ -80,6 +80,13 @@
     if (p && p.images && p.images.length && p.images[0]) return p.images[0];
     return ph(p && p.name);
   }
+  /* الكمية المتاحة: null أو مش موجودة = غير محدود، 0 = نفدت */
+  function stockOf(p) {
+    var n = p && p.stock_qty;
+    if (n === null || n === undefined || n === '') return null;
+    n = Number(n);
+    return isFinite(n) ? n : null;
+  }
   function discountOf(p) {
     var pct = Number(p && p.discount_percent) || 0;
     if (!pct) return null;
@@ -162,8 +169,9 @@
   }
   function productCard(p) {
     var d = discountOf(p);
-    return '<a class="card" href="#/product/' + p.id + '">' +
-      (d ? '<span class="badge">خصم ' + d.pct + '%</span>' : (p.is_featured ? '<span class="badge feat">مميز</span>' : '')) +
+    var st = stockOf(p);
+    return '<a class="card' + (st === 0 ? ' soldout' : '') + '" href="#/product/' + p.id + '">' +
+      (st === 0 ? '<span class="badge sold">غير متوفر</span>' : (d ? '<span class="badge">خصم ' + d.pct + '%</span>' : (p.is_featured ? '<span class="badge feat">مميز</span>' : ''))) +
       '<div class="thumb"><img loading="lazy" src="' + esc(imgOf(p)) + '" alt="' + esc(p.name) + '"></div>' +
       '<div class="card-body"><div class="card-name">' + esc(p.name) + '</div>' +
       '<div class="card-unit">' + esc(p.unit || '') + '</div>' +
@@ -339,7 +347,14 @@
       '<button class="size-btn" id="codeBtn" style="padding:0 16px">تطبيق</button></div><div id="codeMsg" style="font-size:12.5px;margin-top:6px;color:#8C6A79">' +
       (ui.codePercent ? '✅ كود ' + esc(ui.code) + ' — خصم إضافي ' + ui.codePercent + '%' : '') + '</div>';
     h += '<div class="total-row"><span>الإجمالي</span><b id="pdTotal">' + money(total) + '</b></div>';
-    h += '<button class="btn btn-wa" id="orderBtn">اطلب على واتساب</button>';
+    var st = stockOf(p);
+    if (st === 0) {
+      h += '<div class="sold-note">😔 الصنف ده غير متوفر دلوقتي — كلمنا على واتساب ونقولك امتى يرجع.</div>' +
+        '<button class="btn btn-wa" id="orderBtn" disabled style="opacity:.55;cursor:not-allowed">غير متوفر</button>';
+    } else {
+      if (st !== null && st <= 3) h += '<div class="stock-low">آخر ' + st + ' قطع متاحة</div>';
+      h += '<button class="btn btn-wa" id="orderBtn">اطلب على واتساب</button>';
+    }
     h += '<button class="btn btn-ghost" id="shareBtn" style="margin-top:10px">شارك الصنف ↗</button>';
     h += '<a class="btn btn-ghost" style="margin-top:10px" href="https://wa.me/' + waNum() + '" target="_blank" rel="noopener">كلمني على واتساب</a>';
     h += '</div></div>';
@@ -875,6 +890,7 @@
   }
 
   function orderOnWhatsApp(p) {
+    if (stockOf(p) === 0) return;
     if (!ui.pickDate) {
       var hint = document.getElementById('pickHint');
       if (hint) {

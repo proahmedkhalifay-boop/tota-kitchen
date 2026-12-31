@@ -166,6 +166,7 @@
         (p.is_active ? '<span class="pill">ظاهر</span>' : '<span class="pill off">مخفي</span>') +
         (p.is_featured ? '<span class="pill gold">مميز</span>' : '') +
         (disc ? '<span class="pill gold">خصم ' + disc + '%</span>' : '') +
+        (p.stock_qty === 0 ? '<span class="pill off">نفدت</span>' : (p.stock_qty != null ? '<span class="pill">' + p.stock_qty + ' متاح</span>' : '')) +
         '</div></div>' +
         '<div class="li-actions">' +
         '<button class="btn-sm" data-act="move" data-kind="products" data-id="' + p.id + '" data-dir="-1" ' + (i === 0 ? 'disabled' : '') + '>▲</button>' +
@@ -194,6 +195,8 @@
     h += '<div class="grid3"><div class="field"><label>السعر (ج.م) *</label><input name="price" type="number" step="0.01" min="0" value="' + esc(p.price != null ? p.price : '') + '"></div>' +
       '<div class="field"><label>نسبة الخصم %</label><input name="discount_percent" type="number" min="0" max="90" step="1" value="' + esc(p.discount_percent || 0) + '"><div class="hint">سيبه 0 لو مفيش خصم</div></div>' +
       '<div class="field"><label>الخصم لحد يوم</label><input name="discount_ends_at" type="date" value="' + esc(p.discount_ends_at ? String(p.discount_ends_at).slice(0, 10) : '') + '"><div class="hint">بعد التاريخ ده الخصم يختفي لوحده</div></div></div>';
+    h += '<div class="field" style="max-width:260px"><label>الكمية المتاحة</label><input name="stock_qty" type="number" min="0" step="1" value="' + esc(p.stock_qty == null ? '' : p.stock_qty) + '">' +
+      '<div class="hint">سيبها فاضية = غير محدود. لو 0، الصنف يظهر «غير متوفر» والعميل ما يقدرش يطلب.</div></div>';
     h += '<h3>الأحجام والأسعار (اختياري)</h3><div id="sizesBox">' +
       sizes.map(function (s) { return sizeRowHTML(s); }).join('') + '</div>' +
       '<button class="btn-sm" data-act="add-size" type="button">+ إضافة حجم</button>' +
@@ -236,6 +239,7 @@
       discount_percent: Math.max(0, Math.min(90, Number(v('[name="discount_percent"]')) || 0)),
       discount_ends_at: dateVal ? new Date(dateVal + 'T23:59:59').toISOString() : null,
       sizes: sizes,
+      stock_qty: (function () { var raw = v('[name="stock_qty"]'); return raw === '' ? null : Math.max(0, Number(raw) || 0); })(),
       images: p.images || [],
       is_active: !!box.querySelector('[name="is_active"]').checked,
       is_featured: !!box.querySelector('[name="is_featured"]').checked,
