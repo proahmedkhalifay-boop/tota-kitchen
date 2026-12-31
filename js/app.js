@@ -90,7 +90,7 @@
   /* ---------- shared bits ---------- */
   function header() {
     return '<header class="topbar">' +
-      '<a class="brand" href="#/home">' +
+      '<a class="brand" href="#/home" id="brandLink" aria-label="مطبخ توتا">' +
       '<img src="assets/mark.png" alt="مطبخ توتا">' +
       '<span class="brand-txt"><span class="brand-name">مطبخ توتا</span><span class="brand-sub">حلويات بيتي ووصفات مصرية</span></span>' +
       '</a>' +
@@ -480,6 +480,54 @@
     document.title = ({ home: 'مطبخ توتا | حلويات بيتي ووصفات مصرية', recipes: 'وصفات مصرية | مطبخ توتا', works: 'آخر أعمالي | مطبخ توتا', categories: 'الأصناف | مطبخ توتا', showcase: 'اعرض شغلك | مطبخ توتا' })[r.path] || 'مطبخ توتا';
     bind(r);
   }
+
+  /* long-press on the store logo opens the admin login (same tab) */
+  (function () {
+    var HOLD = 900, touchTimer = null, mouseTimer = null, sx = 0, sy = 0, fired = false;
+    function brandOf(t) { return t && t.closest ? t.closest('.brand') : null; }
+    function unhint() {
+      var b = document.querySelector('.brand');
+      if (b) b.classList.remove('holding');
+    }
+    function cancel() {
+      if (touchTimer) { clearTimeout(touchTimer); touchTimer = null; }
+      if (mouseTimer) { clearTimeout(mouseTimer); mouseTimer = null; }
+      unhint();
+    }
+    function go() {
+      fired = true;
+      cancel();
+      location.href = 'admin.html';
+    }
+    document.addEventListener('touchstart', function (e) {
+      var b = brandOf(e.target);
+      if (!b || !e.touches || !e.touches.length) return;
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY; fired = false;
+      b.classList.add('holding');
+      touchTimer = setTimeout(go, HOLD);
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+      if (!touchTimer || !e.touches || !e.touches.length) return;
+      if (Math.abs(e.touches[0].clientX - sx) > 12 || Math.abs(e.touches[0].clientY - sy) > 12) cancel();
+    }, { passive: true });
+    document.addEventListener('touchend', function () { cancel(); });
+    document.addEventListener('touchcancel', cancel);
+    document.addEventListener('contextmenu', function (e) {
+      if (brandOf(e.target)) e.preventDefault();
+    });
+    document.addEventListener('mousedown', function (e) {
+      var b = brandOf(e.target);
+      if (!b) return;
+      sx = e.clientX; sy = e.clientY;
+      b.classList.add('holding');
+      mouseTimer = setTimeout(go, HOLD);
+    });
+    document.addEventListener('mousemove', function (e) {
+      if (!mouseTimer) return;
+      if (Math.abs(e.clientX - sx) > 12 || Math.abs(e.clientY - sy) > 12) cancel();
+    });
+    document.addEventListener('mouseup', cancel);
+  })();
 
   function jumpTo(id) {
     var el = document.getElementById(id);

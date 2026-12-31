@@ -379,3 +379,7 @@ body.theme-showcase .notice.err{background:#FDECEC;border:1px solid #F3C6C6;colo
 @media(min-width:900px){.bottomnav{grid-template-columns:repeat(5,1fr)}}
 .foot-admin{color:#B08C9B;font-weight:600;opacity:.85}
 .foot-admin:hover{color:var(--burgundy);opacity:1}
+/* store logo: long-press hint */
+.brand img{transition:transform .18s ease}
+.brand.holding img{transform:scale(.9)}
+.brand{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}

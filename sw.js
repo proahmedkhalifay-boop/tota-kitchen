@@ -1,5 +1,5 @@
 /* مطبخ توتا — service worker */
-var CACHE = 'tota-202612310358';
+var CACHE = 'tota-202612310359';
 var ASSETS = [
   './', 'index.html', 'css/style.css', 'js/config.js', 'js/app.js',
   'manifest.json', 'assets/logo.png', 'assets/icon-192.png', 'assets/favicon.png'
