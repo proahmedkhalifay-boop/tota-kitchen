@@ -736,6 +736,7 @@
     app.innerHTML = html;
     TotaShared.enhanceDates(app);
     tuneWaTargets();
+    showPwaBar();
     syncCartBadge();
     document.body.classList.toggle('theme-showcase', r.path === 'showcase');
     var nav = { home: 'home', categories: 'categories', category: 'categories', product: 'categories', works: 'works', recipes: 'recipes', recipe: 'recipes', about: 'home', showcase: 'showcase', cart: 'categories' }[r.path] || 'home';
@@ -1409,6 +1410,51 @@
       sb.rpc('log_search', { p_term: term, p_results: count }).then(function () {}, function () {});
     }, 1200);
   }
+
+  /* ---------- تثبيت المتجر كتطبيق ---------- */
+  var installPrompt = null;
+  function inAppBrowser() {
+    return /FBAN|FBAV|FB_IAB|Instagram|Line\/|WhatsApp|Twitter|Snapchat|TikTok|MicroMessenger|GSA\//i.test(navigator.userAgent);
+  }
+  function isStandalone() {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  }
+  function pwaHidden() {
+    try { return Number(localStorage.getItem('tota_pwa_hide') || 0) > Date.now(); } catch (e) { return false; }
+  }
+  function showPwaBar() {
+    if (!installPrompt || !setOn('pwa_on') || inAppBrowser() || isStandalone() || pwaHidden()) return;
+    if (document.getElementById('pwaBar')) return;
+    var bar = document.createElement('div');
+    bar.id = 'pwaBar';
+    bar.className = 'pwa-bar';
+    bar.innerHTML = '<div class="pwa-text">' + esc(String(state.settings.pwa_text || DEFAULT_PWA)) + '</div>' +
+      '<button class="pwa-install btn btn-primary" type="button">ثبّت</button>' +
+      '<button class="pwa-close" type="button" aria-label="إغلاق">×</button>';
+    document.body.appendChild(bar);
+    bar.querySelector('.pwa-install').addEventListener('click', function () {
+      if (!installPrompt) return;
+      try { installPrompt.prompt(); } catch (e) {}
+      var p = installPrompt;
+      installPrompt = null;
+      if (p.userChoice && p.userChoice.then) p.userChoice.then(function () { bar.remove(); }, function () { bar.remove(); });
+      else bar.remove();
+    });
+    bar.querySelector('.pwa-close').addEventListener('click', function () {
+      try { localStorage.setItem('tota_pwa_hide', String(Date.now() + 14 * 864e5)); } catch (e) {}
+      bar.remove();
+    });
+  }
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    installPrompt = e;
+    showPwaBar();
+  });
+  window.addEventListener('appinstalled', function () {
+    installPrompt = null;
+    var b = document.getElementById('pwaBar');
+    if (b) b.remove();
+  });
 
   /* ---------- start ---------- */
   window.addEventListener('hashchange', function () {
