@@ -425,7 +425,7 @@
       h += '<div class="calc-box"><div class="calc-head">🧮 حاسبة الكمية للمناسبات</div>' +
         '<div class="calc-row"><label for="calcPeople">عدد الأفراد</label>' +
         '<input id="calcPeople" type="number" min="1" max="500" inputmode="numeric" value="' + defPeople + '"></div>' +
-        '<div class="calc-out" id="calcOut" aria-live="polite">حوالي ' + calcKilos(defPeople, p) + ' ' + (sizesOf(p).length ? 'قطعة' : 'كيلو') + '</div>' +
+        '<div class="calc-out" id="calcOut" aria-live="polite">' + calcLine(defPeople, p) + '</div>' +
         '<button class="btn btn-ghost" id="calcUse" type="button">حط الكمية في الطلب</button></div>';
     }
     var minD = earliestPick(), maxD = new Date(minD.getTime() + 30 * 864e5);
@@ -950,7 +950,7 @@
     if (calcInput) {
       calcInput.addEventListener('input', function () {
         var out = document.getElementById('calcOut');
-        if (out) out.textContent = 'حوالي ' + calcKilos(this.value, p) + ' ' + (sizesOf(p).length ? 'قطعة' : 'كيلو');
+        if (out) out.textContent = calcLine(this.value, p);
       });
       var calcUse = document.getElementById('calcUse');
       if (calcUse) calcUse.addEventListener('click', function () {
@@ -958,7 +958,7 @@
         ui.qty = q2;
         refreshProduct(p);
         var msg = document.getElementById('addCartMsg');
-        if (msg) msg.innerHTML = '<div class="notice ok">الكمية بقت ' + TotaShared.arNum(q2) + ' ' + (sizesOf(p).length ? 'قطعة' : 'كيلو') + ' — تقدر تضيفها للسلة.</div>';
+        if (msg) msg.innerHTML = '<div class="notice ok">الكمية بقت ' + TotaShared.arNum(q2) + ' — تقدر تضيفها للسلة.</div>';
       });
     }
     bindDatePicker();
@@ -1227,9 +1227,15 @@
     var per = sizeKg(p) || 1;
     return Math.max(1, Math.min(99, Math.ceil(need / per)));
   }
-  function calcKilos(people, p) {
-    return TotaShared.arNum(calcQty(people, p));
+  function calcWord(people, p) {
+    var n = calcQty(people, p);
+    if (!sizesOf(p).length) return TotaShared.arNum(n) + ' كيلو';
+    if (n === 1) return 'قطعة واحدة';
+    if (n === 2) return 'قطعتين';
+    if (n <= 10) return TotaShared.arNum(n) + ' قطع';
+    return TotaShared.arNum(n) + ' قطعة';
   }
+  function calcLine(people, p) { return 'حوالي ' + calcWord(people, p); }
   function homeReviews() {
     if (!setOn('home_reviews_on')) return [];
     var all = state.reviews || [];
@@ -1283,6 +1289,8 @@
     var pr = document.getElementById('pdPrice'); if (pr) pr.textContent = money(unitPrice);
     var un = document.getElementById('pdUnit'); if (un) un.textContent = unit + (sizes.length ? '' : ' — السعر للوحدة');
     var tt = document.getElementById('pdTotal'); if (tt) tt.textContent = money(unitPrice * ui.qty);
+    var co = document.getElementById('calcOut'), cp = document.getElementById('calcPeople');
+    if (co && cp) co.textContent = calcLine(cp.value, p);
     refreshSendLinks();
   }
   function bindDatePicker() {
