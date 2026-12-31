@@ -116,7 +116,7 @@
       '<div><div class="t1">مطبخ توتا</div><div class="t2">لوحة التحكم</div></div>' +
       '<div class="sp">' +
       '<button class="btn-sm gear" data-act="tab" data-tab="settings" title="الإعدادات" aria-label="الإعدادات">⚙ <span class="gear-txt">الإعدادات</span></button>' +
-      '<a class="btn-sm" href="index.html">المتجر ↗</a>' +
+      '<a class="btn-sm" href="index.html">المتجر</a>' +
       '<button class="btn-sm danger" data-act="signout">خروج</button></div></div>';
     var tabs = [['products', 'الأصناف'], ['categories', 'الأقسام'], ['recipes', 'الوصفات'], ['works', 'أعمالي'], ['reviews', 'التقييمات'], ['guests', 'اعرض شغلك'], ['stats', 'الإحصائيات'], ['settings', 'الإعدادات']];
     h += '<div class="tabs no-print">' + tabs.map(function (t) {
@@ -496,7 +496,7 @@
       '<div class="qu">' + esc(url) + '</div></div>' +
       '<div class="row no-print" style="justify-content:center;margin-top:14px">' +
       '<button class="btn-sm primary" data-act="print">اطبع الكارت</button>' +
-      '<a class="btn-sm" href="' + esc(url) + '">افتح المتجر ↗</a></div></div>' +
+      '<a class="btn-sm" href="' + esc(url) + '">افتح المتجر</a></div></div>' +
       '<div class="panel"><h2>بيانات المتجر</h2>' +
       '<div class="field"><label>رقم واتساب</label><input value="' + esc(cfg.WHATSAPP || '') + '" readonly></div>' +
       '<div class="field"><label>حساب الدخول</label><input value="' + esc(S.session && S.session.user ? S.session.user.email : '') + '" readonly></div>' +
