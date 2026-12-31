@@ -119,6 +119,7 @@
 .build-bar .build-btn{background:#fff;color:#3D0A20;border:none;border-radius:10px;padding:9px 15px;
   font-weight:800;font-size:12.5px;cursor:pointer;font-family:inherit;white-space:nowrap}
 @keyframes buildIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+body.has-build-bar{padding-bottom:86px}
 @media(min-width:900px){.build-bar{left:auto;right:auto;inset-inline-start:18px;bottom:18px;max-width:380px}}
 
 /* ===== صور الصنف: الغلاف والترتيب ===== */
