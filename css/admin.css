@@ -149,3 +149,5 @@
 .cx-req-date{font-size:11.5px;color:#9A7B89;margin-top:5px}
 .cx-req-acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .cx-price{border:1px solid #F3DEE8;border-radius:12px;padding:9px 10px;font-family:inherit;font-size:13px}
+
+.cx-req-img img{font-size:0;color:transparent}

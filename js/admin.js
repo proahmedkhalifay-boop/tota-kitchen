@@ -429,7 +429,7 @@
       var msg = encodeURIComponent('أهلاً ' + (r.name || '') + '، بخصوص طلب التصميم بتاعك في مطبخ توتا');
       return '<div class="cx-req' + (r.status === 'new' ? ' new' : '') + '">' +
         '<a class="cx-req-img" href="' + esc(r.image_url || '') + '" target="_blank" rel="noopener" title="افتح الصورة بالحجم الكامل">' +
-          (r.image_url ? '<img src="' + esc(r.image_url) + '" alt="صورة التصميم">' : '<span>🖼️</span>') + '</a>' +
+          (r.image_url ? '<img src="' + esc(r.image_url) + '" alt="">' : '<span>🖼️</span>') + '</a>' +
         '<div class="cx-req-body">' +
           '<div class="cx-req-top"><b>' + esc(r.name || 'بدون اسم') + '</b>' +
             (r.status === 'new' ? '<span class="cx-tag">جديد</span>' : '<span class="cx-tag done">اترد عليه</span>') + '</div>' +
