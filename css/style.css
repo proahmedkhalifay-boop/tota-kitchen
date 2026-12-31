@@ -36,6 +36,15 @@ h1,h2,h3,p{margin:0}
 .boot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:70vh}
 .boot-logo{width:132px;border-radius:26px;box-shadow:var(--shadow)}
 .boot-text{color:var(--muted);font-size:15px}
+.boot-fail{padding:28px 20px;text-align:center;gap:12px}
+.boot-title{font-weight:800;font-size:19px;color:var(--burgundy)}
+.boot-msg{color:var(--muted);font-size:14px;line-height:1.9;max-width:330px;margin:0 auto}
+.boot-retry{min-width:170px;margin-top:6px}
+.err-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:70vh;text-align:center;padding:24px 18px}
+.err-title{font-weight:800;font-size:20px;color:var(--burgundy)}
+.err-msg{color:var(--muted);font-size:14px;line-height:1.9;max-width:340px;margin:0 auto}
+.err-retry{min-width:180px}
+.err-wa{color:var(--burgundy);font-weight:700;font-size:14px;text-decoration:underline}
 
 /* header */
 .topbar{
