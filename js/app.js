@@ -324,16 +324,6 @@
         }).join('') + '</div></section>';
     }
 
-    var homeRevs = homeReviews();
-    if (homeRevs.length >= 2) {
-      h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>آراء العملاء</h2></div>' +
-        '<div class="rev-grid">' + homeRevs.map(function (r) {
-          var p = state.products.filter(function (x) { return x.id === r.product_id; })[0];
-          return '<div class="rev-card"><div class="rev-stars">' + '★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 5))) + '</div>' +
-            (r.comment ? '<div class="rev-text">' + esc(r.comment) + '</div>' : '') +
-            '<div class="rev-who">— ' + esc(r.name) + (p ? ' · ' + esc(p.name) : '') + '</div></div>';
-        }).join('') + '</div></section>';
-    }
     if (works.length) {
       h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>آخر أعمالي</h2>' +
         '<a class="link-more" href="#/works">شوف الكل</a></div><div class="works-strip">' +
@@ -348,6 +338,16 @@
         recipes.map(recipeCard).join('') + '</div></section>';
     }
 
+    var homeRevs = homeReviews();
+    if (homeRevs.length >= 2) {
+      h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>آراء العملاء</h2></div>' +
+        '<div class="rev-grid">' + homeRevs.map(function (r) {
+          var p = state.products.filter(function (x) { return x.id === r.product_id; })[0];
+          return '<div class="rev-card"><div class="rev-stars">' + '★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 5))) + '</div>' +
+            (r.comment ? '<div class="rev-text">' + esc(r.comment) + '</div>' : '') +
+            '<div class="rev-who">— ' + esc(r.name) + (p ? ' · ' + esc(p.name) : '') + '</div></div>';
+        }).join('') + '</div></section>';
+    }
     h += '<div class="footer"><a href="#/about" style="color:#8B0F3D;font-weight:700">عن توتا</a> · <a href="#/showcase" style="color:#8B0F3D;font-weight:700">اعرض شغلك</a> · <a href="admin.html" class="foot-admin">لوحة التحكم</a><br>مطبخ توتا — حلويات بيتي ووصفات مصرية<br>للطلب: <span dir="ltr">01142307953</span></div>';
     return h;
   }
