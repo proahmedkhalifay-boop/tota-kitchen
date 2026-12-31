@@ -33,6 +33,30 @@
       '<text x="300" y="330" font-family="Cairo,Arial,sans-serif" font-size="46" fill="#8B0F3D" text-anchor="middle">' + esc(t) + '</text></svg>';
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
+  /* يصغّر الصورة قبل الرفع — أسرع للعميل وأخف على التخزين */
+  function shrinkImage(file, maxPx) {
+    return new Promise(function (resolve) {
+      if (!/^image\//.test(file.type) || /gif|svg/i.test(file.type)) { resolve(file); return; }
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var scale = Math.min(1, maxPx / Math.max(img.width, img.height));
+          if (scale >= 1 && file.size <= 900 * 1024) { URL.revokeObjectURL(url); resolve(file); return; }
+          var c = document.createElement('canvas');
+          c.width = Math.round(img.width * scale);
+          c.height = Math.round(img.height * scale);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          c.toBlob(function (blob) {
+            URL.revokeObjectURL(url);
+            resolve(blob && blob.size < file.size ? blob : file);
+          }, 'image/jpeg', 0.85);
+        } catch (e) { URL.revokeObjectURL(url); resolve(file); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+      img.src = url;
+    });
+  }
   function imgOf(p) {
     if (p && p.images && p.images.length && p.images[0]) return p.images[0];
     return ph(p && p.name);
@@ -147,7 +171,6 @@
     if (state.error) h += '<div class="err-box">فيه مشكلة في تحميل البيانات: ' + esc(state.error) + '</div>';
 
     if (q) {
-      logSearch(q, list.length);
       h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>نتيجة البحث</h2></div>';
       h += list.length ? '<div class="grid">' + list.map(productCard).join('') + '</div>' : emptyBox('🔍', 'مفيش صنف بالاسم ده. جرّب كلمة تانية.');
       h += '</section>';
@@ -301,7 +324,7 @@
       '</div><input type="hidden" name="rating" value="5"></div>' +
       '<div class="field"><label>تعليقك</label><textarea name="comment" rows="3" maxlength="400" placeholder="إيه رأيك في الصنف؟"></textarea></div>' +
       '<button class="btn btn-primary" type="submit">أرسل التقييم</button>' +
-      '<div id="rvMsg"></div></form></section>';
+      '<div id="rvMsg" role="status" aria-live="polite"></div></form></section>';
     return h;
   }
 
@@ -528,7 +551,9 @@
     document.body.classList.toggle('theme-showcase', r.path === 'showcase');
     var nav = { home: 'home', categories: 'categories', category: 'categories', product: 'categories', works: 'works', recipes: 'recipes', recipe: 'recipes', about: 'home', showcase: 'showcase' }[r.path] || 'home';
     Array.prototype.forEach.call(document.querySelectorAll('.bottomnav a'), function (a) {
-      a.classList.toggle('on', a.getAttribute('data-nav') === nav);
+      var on = a.getAttribute('data-nav') === nav;
+      a.classList.toggle('on', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     document.title = ({ home: 'مطبخ توتا | حلويات بيتي ووصفات مصرية', recipes: 'وصفات مصرية | مطبخ توتا', works: 'آخر أعمالي | مطبخ توتا', categories: 'الأصناف | مطبخ توتا', showcase: 'اعرض شغلك | مطبخ توتا' })[r.path] || 'مطبخ توتا';
     if (r.path === 'showcase' && r.id === 'w') document.title = 'شغل في معرض مطبخ توتا | مطبخ توتا';
@@ -612,6 +637,7 @@
         window.scrollTo(0, scrollY);
         var nq = document.getElementById('q');
         if (nq) { nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length); }
+        logSearch(state.search.trim(), document.querySelectorAll('#app .card').length);
       });
     }
     if (r.path === 'showcase') {
@@ -624,6 +650,10 @@
         if (name.length < 2) { msg.innerHTML = '<div class="notice err">اكتب اسمك.</div>'; return; }
         var files = Array.prototype.slice.call(gw.images.files || []).slice(0, 3);
         if (!files.length) { msg.innerHTML = '<div class="notice err">اختار صورة واحدة على الأقل.</div>'; return; }
+        var bad = files.filter(function (f) { return !/^image\//.test(f.type) || f.size > 5 * 1024 * 1024; });
+        if (bad.length) { msg.innerHTML = '<div class="notice err">كل صورة لازم تكون صورة (JPG/PNG) وحجمها أقل من 5 ميجا.</div>'; return; }
+        var sendBtn = gw.querySelector('button[type=submit]');
+        if (sendBtn) sendBtn.disabled = true;
         msg.innerHTML = '<div class="notice">بنرفع الصور…</div>';
         var urls = [];
         var chain = Promise.resolve();
@@ -631,7 +661,9 @@
           chain = chain.then(function () {
             var ext = (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
             var path = 'guest/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
-            return sb.storage.from('media').upload(path, f).then(function (res) {
+            return shrinkImage(f, 1600).then(function (body) {
+              return sb.storage.from('media').upload(path, body, { contentType: body.type || f.type, cacheControl: '31536000' });
+            }).then(function (res) {
               if (res.error) throw res.error;
               urls.push(sb.storage.from('media').getPublicUrl(path).data.publicUrl);
             });
@@ -646,10 +678,12 @@
             status: 'pending'
           });
         }).then(function (res) {
+          if (sendBtn) sendBtn.disabled = false;
           if (res && res.error) { msg.innerHTML = '<div class="notice err">معلش، مابعتش. جرّب تاني.</div>'; return; }
           gw.reset();
           msg.innerHTML = '<div class="notice ok">وصلنا شغلك 🙏 هنراجعه وأول ما نوافق هيظهر في المتجر.</div>';
         }).catch(function () {
+          if (sendBtn) sendBtn.disabled = false;
           msg.innerHTML = '<div class="notice err">معلش، مابعتناش. جرّب تاني.</div>';
         });
       });
@@ -740,8 +774,11 @@
           is_approved: false
         };
         if (!data.name) { msg.innerHTML = '<div class="notice err">اكتب اسمك الأول.</div>'; return; }
+        var rvBtn = form.querySelector('button[type=submit]');
+        if (rvBtn) rvBtn.disabled = true;
         msg.innerHTML = '<div class="notice">بنرسل…</div>';
         sb.from('reviews').insert(data).then(function (res) {
+          if (rvBtn) rvBtn.disabled = false;
           if (res.error) {
             msg.innerHTML = '<div class="notice err">معلش، التقييم مابعتش. جرّب تاني.</div>';
             return;
@@ -857,9 +894,6 @@
       fallback();
     }
   }
-
-  /* للاختبار والتشخيص فقط */
-  window.__totaWa = openWhatsApp;
 
   /* ---------- analytics ---------- */
   function oncePerSession(key) {

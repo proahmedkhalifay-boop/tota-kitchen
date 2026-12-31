@@ -1,6 +1,6 @@
 /* مطبخ توتا — service worker
    الكاش للأصول الثابتة بس (css/js/صور/خطوط). أي حاجة من Supabase أو build.json بتروح للشبكة على طول. */
-var CACHE = 'tota-202612311100';
+var CACHE = 'tota-202612311109';
 var ASSETS = [
   './', 'index.html', 'admin.html', 'css/style.css', 'css/admin.css',
   'js/config.js', 'js/update.js', 'js/demo.js', 'js/app.js', 'js/admin.js',

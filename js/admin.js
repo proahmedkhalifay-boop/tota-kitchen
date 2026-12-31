@@ -90,7 +90,7 @@
       sb.from('settings').select('key,value'),
       sb.from('discount_codes').select('*').order('created_at', { ascending: false }),
       sb.from('site_visits').select('*').order('day', { ascending: false }).limit(60),
-      sb.from('product_views').select('*'),
+      sb.from('product_views').select('*').limit(3000),
       sb.from('search_logs').select('*').order('created_at', { ascending: false }).limit(100)
     ]).then(function (r) {
       var err = r.map(function (x) { return x.error; }).filter(Boolean)[0];
@@ -232,7 +232,7 @@
       category_id: v('[name="category_id"]') || null,
       description: v('[name="description"]'),
       price: Number(v('[name="price"]')) || 0,
-      unit: v('[name="unit"]') || 'كilo',
+      unit: v('[name="unit"]') || 'كيلو',
       discount_percent: Math.max(0, Math.min(90, Number(v('[name="discount_percent"]')) || 0)),
       discount_ends_at: dateVal ? new Date(dateVal + 'T23:59:59').toISOString() : null,
       sizes: sizes,
@@ -528,10 +528,48 @@
   }
 
   /* ---------- uploads ---------- */
+  /* المسار الداخلي للملف من رابطه العام — عشان نقدر نمسحه من التخزين */
+  function storagePath(url) {
+    var m = String(url || '').match(/\/object\/public\/media\/(.+)$/);
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+  function removeStorage(urls) {
+    var paths = (urls || []).map(storagePath).filter(Boolean);
+    if (!paths.length) return Promise.resolve();
+    return sb.storage.from('media').remove(paths).catch(function () {});
+  }
+  /* يصغّر الصورة قبل الرفع */
+  function shrinkImage(file, maxPx) {
+    return new Promise(function (resolve) {
+      if (!/^image\//.test(file.type) || /gif|svg/i.test(file.type)) { resolve(file); return; }
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var scale = Math.min(1, maxPx / Math.max(img.width, img.height));
+          if (scale >= 1 && file.size <= 900 * 1024) { URL.revokeObjectURL(url); resolve(file); return; }
+          var c = document.createElement('canvas');
+          c.width = Math.round(img.width * scale);
+          c.height = Math.round(img.height * scale);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          c.toBlob(function (blob) {
+            URL.revokeObjectURL(url);
+            resolve(blob && blob.size < file.size ? blob : file);
+          }, 'image/jpeg', 0.88);
+        } catch (e) { URL.revokeObjectURL(url); resolve(file); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+      img.src = url;
+    });
+  }
   function uploadImage(file) {
+    if (!/^image\//.test(file.type)) return Promise.reject(new Error('الملف لازم يكون صورة'));
+    if (file.size > 5 * 1024 * 1024) return Promise.reject(new Error('الصورة أكبر من 5 ميجا'));
     var ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
     var path = 'media/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
-    return sb.storage.from('media').upload(path, file, { cacheControl: '31536000', upsert: false }).then(function (res) {
+    return shrinkImage(file, 1800).then(function (body) {
+      return sb.storage.from('media').upload(path, body, { contentType: body.type || file.type, cacheControl: '31536000', upsert: false });
+    }).then(function (res) {
       if (res.error) throw res.error;
       var pub = sb.storage.from('media').getPublicUrl(path);
       return pub.data.publicUrl;
@@ -563,8 +601,10 @@
     if (act === 'rm-size') { el.closest('.sz-row').remove(); return; }
     if (act === 'rm-img') {
       var i = Number(el.getAttribute('data-i'));
+      var gone = (S.editing.data.images || [])[i];
       S.editing.data.images = (S.editing.data.images || []).filter(function (_, k) { return k !== i; });
-      refreshImgs(); return;
+      refreshImgs();
+      removeStorage([gone]); return;
     }
     if (act === 'new-category') { S.editing = { type: 'category', data: { sort_order: D.categories.length } }; refreshTab(); return; }
     if (act === 'edit-category') {
@@ -683,11 +723,13 @@
     if (act === 'del') {
       var kind2 = el.getAttribute('data-kind');
       var id = el.getAttribute('data-id');
-      var labels = { products: 'الصنف', categories: 'القسم', recipes: 'الوصفة', works: 'الصورة', reviews: 'التقييم' };
+      var labels = { products: 'الصنف', categories: 'القسم', recipes: 'الوصفة', works: 'الصورة', reviews: 'التقييم', guest_works: 'العمل', discount_codes: 'الكود' };
       if (!window.confirm('متأكد من حذف ' + (labels[kind2] || 'العنصر') + '؟')) return;
+      var doomed = kind2 === 'works' ? (D.works.filter(function (w) { return w.id === id; })[0] || {}).image : null;
       sb.from(kind2).delete().eq('id', id).then(function (res) {
         if (res.error) { showToast('مشكلة في الحذف: ' + res.error.message, true); return; }
         showToast('تم الحذف');
+        removeStorage([doomed]);
         loadAll().then(render);
       });
       return;
