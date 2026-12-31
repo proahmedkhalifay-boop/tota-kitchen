@@ -508,6 +508,11 @@
       '<div class="field"><label>التوصيل والمناطق</label><input name="about_delivery" value="' + esc(D.settings.about_delivery || '') + '"></div>' +
       '<div class="field"><label>رقم واتساب الصفحة</label><input name="about_phone" value="' + esc(D.settings.about_phone || '') + '" dir="ltr"></div>' +
       '<button class="btn btn-primary" data-act="save-about" style="max-width:220px">حفظ الصفحة</button></div>' +
+      '<div class="panel"><h2>الطلبات</h2>' +
+      '<div class="field" style="max-width:260px"><label>أقل مدة تحضير (بالساعات)</label>' +
+      '<input id="leadHours" type="number" min="0" max="720" step="1" value="' + esc(Number(D.settings.lead_hours) >= 0 && D.settings.lead_hours != null ? D.settings.lead_hours : 24) + '">' +
+      '<div class="hint">العميل مش هيقدر يختار يوم قبل المدة دي. 24 = يختار من بكرة. 0 = يقدر يطلب نفس اليوم.</div></div>' +
+      '<button class="btn btn-primary" data-act="save-orders" style="max-width:220px">حفظ إعدادات الطلبات</button></div>' +
       '<div class="panel"><h2>تغيير كلمة السر</h2>' +
       '<div class="grid3"><div class="field"><label>كلمة السر الجديدة</label><div class="pw-wrap"><input type="password" id="pwNew" autocomplete="new-password"><button type="button" class="pw-eye" data-act="toggle-pw" data-target="pwNew" aria-label="إظهار كلمة السر">👁</button></div></div>' +
       '<div class="field"><label>تأكيد كلمة السر</label><div class="pw-wrap"><input type="password" id="pwNew2" autocomplete="new-password"><button type="button" class="pw-eye" data-act="toggle-pw" data-target="pwNew2" aria-label="إظهار كلمة السر">👁</button></div></div>' +
@@ -654,6 +659,16 @@
       sb.from('settings').upsert(pairs).then(function (res) {
         if (res.error) { showToast('مشكلة: ' + res.error.message, true); return; }
         showToast('تم حفظ صفحة «عن توتا» ✓');
+        loadAll().then(render);
+      });
+      return;
+    }
+    if (act === 'save-orders') {
+      var lhEl = document.getElementById('leadHours');
+      var lh = Math.max(0, Math.min(720, Number(lhEl && lhEl.value) || 0));
+      sb.from('settings').upsert([{ key: 'lead_hours', value: String(lh) }]).then(function (res) {
+        if (res.error) { showToast('مشكلة: ' + res.error.message, true); return; }
+        showToast('تم حفظ إعدادات الطلبات ✓');
         loadAll().then(render);
       });
       return;

@@ -429,3 +429,9 @@ a.sc-tile{display:block;text-decoration:none;color:inherit}
 @media(min-width:760px){
   .sc-detail-hero img{max-height:420px}
 }
+
+/* يوم الاستلام */
+.date-input{width:100%;border:1px solid #F3DEE8;border-radius:12px;padding:11px 12px;font-family:inherit;font-size:14px;background:#fff;color:#3D0A20}
+.date-input:focus{outline:none;border-color:#B5164E;box-shadow:0 0 0 3px rgba(181,22,78,.12)}
+.date-hint{font-size:12.5px;margin-top:6px;color:#8C6A79;line-height:1.7}
+.date-hint.err{color:#A3154A;font-weight:800}

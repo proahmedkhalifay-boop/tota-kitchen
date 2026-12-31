@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
   var state = { categories: [], products: [], works: [], recipes: [], top: [], settings: {}, guests: [], ready: false, error: null, search: '' };
-  var ui = { gal: 0, size: 0, qty: 1, servings: 0, code: '', codePercent: 0, codeMsg: '' };
+  var ui = { gal: 0, size: 0, qty: 1, servings: 0, code: '', codePercent: 0, codeMsg: '', pickDate: '' };
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -15,6 +15,25 @@
   function money(n) {
     var v = Number(n) || 0;
     return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(v) + ' ج.م';
+  }
+  /* أقل مدة تحضير بالساعات (من إعدادات الأدمن، الافتراضي 24) */
+  function leadHours() {
+    var n = Number(state.settings && state.settings.lead_hours);
+    return isFinite(n) && n >= 0 ? n : 24;
+  }
+  function isoDate(d) {
+    var m = String(d.getMonth() + 1), day = String(d.getDate());
+    return d.getFullYear() + '-' + (m.length < 2 ? '0' + m : m) + '-' + (day.length < 2 ? '0' + day : day);
+  }
+  /* أقرب يوم مسموح للاستلام */
+  function earliestPick() {
+    var d = new Date(Date.now() + leadHours() * 3600 * 1000);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }
+  function fmtPick(iso) {
+    try { return new Date(iso + 'T12:00:00').toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' }); }
+    catch (e) { return iso; }
   }
   function fmtDate(d) {
     try { return new Date(d).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' }); }
@@ -307,6 +326,14 @@
       }).join('') + '</div>';
     }
     h += '<div class="opt-label">الكمية</div><div class="qty"><button data-qty="-1" aria-label="أقل">−</button><span id="qtyVal">' + ui.qty + '</span><button data-qty="1" aria-label="أكتر">+</button></div>';
+    var minD = earliestPick(), maxD = new Date(minD.getTime() + 30 * 864e5);
+    var minIso = isoDate(minD), maxIso = isoDate(maxD);
+    var pickVal = (ui.pickDate && ui.pickDate >= minIso) ? ui.pickDate : '';
+    h += '<div class="opt-label">يوم الاستلام أو التسليم</div>' +
+      '<input type="date" id="pickDate" class="date-input" min="' + minIso + '" max="' + maxIso + '" value="' + esc(pickVal) + '" aria-label="يوم الاستلام">' +
+      '<div class="date-hint" id="pickHint" role="status">' + (pickVal
+        ? '✅ ' + esc(fmtPick(pickVal))
+        : 'أقرب ميعاد متاح: ' + esc(fmtPick(minIso)) + (leadHours() ? ' — بنحتاج ' + leadHours() + ' ساعة تحضير' : '')) + '</div>';
     h += '<div class="opt-label">كود خصم</div><div style="display:flex;gap:8px">' +
       '<input id="codeInput" placeholder="اكتب الكود هنا" style="flex:1;border:1px solid #F3DEE8;border-radius:12px;padding:11px 12px;font-family:inherit;font-size:14px">' +
       '<button class="size-btn" id="codeBtn" style="padding:0 16px">تطبيق</button></div><div id="codeMsg" style="font-size:12.5px;margin-top:6px;color:#8C6A79">' +
@@ -727,6 +754,15 @@
         render();
       });
     });
+    var pickEl = document.getElementById('pickDate');
+    if (pickEl) pickEl.addEventListener('change', function () {
+      ui.pickDate = this.value;
+      var hint = document.getElementById('pickHint');
+      if (hint) {
+        hint.classList.remove('err');
+        hint.textContent = this.value ? '✅ ' + fmtPick(this.value) : 'اختار يوم الاستلام';
+      }
+    });
     var codeBtn = document.getElementById('codeBtn');
     if (codeBtn) codeBtn.addEventListener('click', function () {
       var v = (document.getElementById('codeInput').value || '').trim();
@@ -839,6 +875,15 @@
   }
 
   function orderOnWhatsApp(p) {
+    if (!ui.pickDate) {
+      var hint = document.getElementById('pickHint');
+      if (hint) {
+        hint.textContent = 'اختار يوم الاستلام الأول قبل ما تبعت الطلب';
+        hint.classList.add('err');
+        hint.scrollIntoView({ block: 'center' });
+      }
+      return;
+    }
     var sizes = Array.isArray(p.sizes) ? p.sizes.filter(function (s) { return s && (s.label || s.price); }) : [];
     var chosen = sizes.length ? sizes[Math.min(ui.size, sizes.length - 1)] : null;
     var base = chosen ? Number(chosen.price) || 0 : Number(p.price) || 0;
@@ -852,6 +897,7 @@
       'الصنف: ' + p.name,
       chosen ? 'الحجم: ' + (chosen.label || '') : null,
       'الكمية: ' + ui.qty,
+      'يوم الاستلام: ' + fmtPick(ui.pickDate),
       'السعر: ' + money(unit) + (ui.qty > 1 ? ' × ' + ui.qty + ' = ' + money(total) : ''),
       d ? 'عليه خصم ' + d.pct + '%' : null,
       ui.codePercent ? 'كود خصم: ' + ui.code + ' (خصم ' + ui.codePercent + '%)' : null,
@@ -922,7 +968,7 @@
 
   /* ---------- start ---------- */
   window.addEventListener('hashchange', function () {
-    ui.gal = 0; ui.size = 0; ui.qty = 1; ui.servings = 0;
+    ui.gal = 0; ui.size = 0; ui.qty = 1; ui.servings = 0; ui.pickDate = '';
     window.scrollTo(0, 0);
     render();
   });
