@@ -262,11 +262,12 @@
     var c = state.categories.filter(function (x) { return x.id === id; })[0];
     return c ? c.name : '';
   }
-  function productCard(p) {
+  function productCard(p, opts) {
     var d = discountOf(p);
     var st = stockOf(p);
+    var noFeatBadge = !!(opts && opts.noFeatBadge);
     return '<a class="card' + (st === 0 ? ' soldout' : '') + '" href="#/product/' + p.id + '">' +
-      (st === 0 ? '<span class="badge sold">غير متوفر</span>' : (d ? '<span class="badge">خصم ' + d.pct + '%</span>' : (p.is_featured ? '<span class="badge feat">مميز</span>' : ''))) +
+      (st === 0 ? '<span class="badge sold">غير متوفر</span>' : (d ? '<span class="badge">خصم ' + d.pct + '%</span>' : (p.is_featured && !noFeatBadge ? '<span class="badge feat">مميز</span>' : ''))) +
       '<div class="thumb"><img loading="lazy" src="' + esc(imgOf(p)) + '" alt="' + esc(p.name) + '"></div>' +
       '<div class="card-body"><div class="card-name">' + esc(p.name) + '</div>' +
       '<div class="card-unit">' + esc(p.unit || '') + '</div>' +
@@ -334,7 +335,7 @@
 
     h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>' + (featured.length ? 'أصناف مميزة' : 'أصنافنا') + '</h2>' +
       '<a class="link-more" href="#/categories">كل الأصناف</a></div>';
-    h += shown.length ? '<div class="grid">' + shown.slice(0, 8).map(productCard).join('') + '</div>' : emptyBox('🍰', 'لسه مفيش أصناف. أول ما تضيفها من لوحة التحكم هتظهر هنا.');
+    h += shown.length ? '<div class="grid">' + shown.slice(0, 8).map(function (p) { return productCard(p, { noFeatBadge: true }); }).join('') + '</div>' : emptyBox('🍰', 'لسه مفيش أصناف. أول ما تضيفها من لوحة التحكم هتظهر هنا.');
     h += '</section>';
 
     var topItems = state.top.map(function (id) {
