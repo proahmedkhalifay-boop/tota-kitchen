@@ -8,6 +8,7 @@
   function hide() {
     var b = document.getElementById('buildBar');
     if (b) b.remove();
+    document.body.classList.remove('has-build-bar');
     shown = false;
   }
   function show() {
@@ -20,6 +21,7 @@
       '<button type="button" class="build-btn">تحديث</button>';
     bar.querySelector('.build-btn').addEventListener('click', apply);
     document.body.appendChild(bar);
+    document.body.classList.add('has-build-bar');
   }
   function apply() {
     if (isAdmin && window.__totaDirty &&
