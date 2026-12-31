@@ -158,10 +158,6 @@
       '<p>تورت وجاتوهات وكاب كيك وحلويات شرقية وغربية — اطلب على واتساب والطلب يوصلك زي ما تحب.</p>' +
       '<div class="hero-tags"><span>🍰 طازة كل يوم</span><span>🧁 كاب كيك</span><span>🎁 بوكسات مناسبات</span></div></div>';
 
-    h += '<a class="showcase-cta" href="#/showcase"><span class="sc-ico">✨</span>' +
-      '<span class="sc-txt"><b>اعرض شغلك في مطبخ توتا</b><span>بتعملي حلويات أو أكل بيتي؟ ارفع صور شغلك وهنعرضه في المعرض باسمك — ببلاش.</span></span>' +
-      '<span class="sc-btn">ارفع صورك</span></a>';
-
     h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>الأقسام</h2>' +
       '<a class="link-more" href="#/categories">شوف الكل</a></div>';
     var shownCats = activeCats();
@@ -376,41 +372,68 @@
     return h;
   }
 
+  function scHeader() {
+    return '<header class="sc-top">' +
+      '<a class="sc-brand" href="#/showcase"><img src="assets/mark.png" alt="">' +
+      '<span><span class="sc-brand-name">اعرض شغلك</span><span class="sc-brand-sub">معرض شغل الناس</span></span></a>' +
+      '<a class="sc-back" href="#/home">المتجر ←</a></header>';
+  }
+  function guestWa(g) {
+    var n = String(g.phone || '').replace(/\D/g, '');
+    if (n.indexOf('0') === 0) n = '2' + n;
+    return n;
+  }
+  function scFeature(g) {
+    var imgs = (g.images && g.images.length) ? g.images : [ph(g.name)];
+    var ph2 = guestWa(g);
+    return '<article class="sc-item"><div class="sc-item-media">' +
+      imgs.slice(0, 3).map(function (src) {
+        return '<img loading="lazy" src="' + esc(src) + '" alt="' + esc(g.name) + '">';
+      }).join('') +
+      '</div><div class="sc-item-body"><div class="sc-item-name">' + esc(g.name) +
+      (g.created_at ? '<span class="sc-item-date">' + esc(fmtDate(g.created_at)) + '</span>' : '') + '</div>' +
+      (g.caption ? '<div class="sc-item-cap">' + esc(g.caption) + '</div>' : '') +
+      (ph2 ? '<a class="sc-item-cta" href="https://wa.me/' + ph2 + '?text=' + encodeURIComponent('شفت شغلك في معرض مطبخ توتا وعايز أطلب') + '" target="_blank" rel="noopener">كلم صاحب الشغل على واتساب 💬</a>' : '') +
+      '</div></article>';
+  }
+  function scTile(g) {
+    var img = (g.images && g.images[0]) || ph(g.name);
+    return '<article class="sc-tile"><img loading="lazy" src="' + esc(img) + '" alt="' + esc(g.name) + '">' +
+      '<div class="sc-tile-body"><div class="sc-tile-name">' + esc(g.name) + '</div>' +
+      (g.caption ? '<div class="sc-tile-cap">' + esc(g.caption) + '</div>' : '') + '</div></article>';
+  }
   function viewShowcase() {
-    var h = header() + '<a class="back" href="#/home">→ الرئيسية</a>';
-    h += '<section class="section"><div class="showcase-hero">' +
-      '<div class="sc-ico">✨</div>' +
-      '<h1 class="sc-title">اعرض شغلك</h1>' +
-      '<p class="sc-sub">لو انت كمان بتعملي حلويات أو أكل بيتي، ارفع صور شغلك هنا. بنراجعها، وأول ما نوافق عليها تظهر في المعرض ده باسمك — وأي حد يعجبه شغلك يقدر يكلمك على واتساب.</p>' +
-      '<button class="btn sc-main-btn" data-scroll="gwSubmit">ارفع صور شغلك دلوقتي</button>' +
-      '</div></section>';
+    var h = scHeader();
+    var all = state.guests;
+    var latest = all.slice(0, 3);
+    h += '<section class="sc-hero"><div class="sc-kicker">مساحة الضيوف</div>' +
+      '<h1>شغل ناس زيك…<br>اعرضه هنا وخلي الكل يشوفه</h1>' +
+      '<p>دي مساحة مستقلة جوه مطبخ توتا لكل اللي بيعملوا حلويات أو أكل بيتي. ارفع صور شغلك، احنا بنراجعها، وأول ما تنزل بتظهر هنا باسمك — وأي حد يعجبه شغلك يقدر يكلمك على واتساب.</p>' +
+      '<div class="sc-actions"><button class="sc-btn-main" data-scroll="gwSubmit">ارفع شغلك دلوقتي</button>' +
+      '<button class="sc-btn-ghost" data-scroll="scGallery">شوف شغل الناس</button></div></section>';
 
-    h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>معرض أعمال الضيوف</h2>' +
-      '<span class="link-more">' + state.guests.length + ' عمل</span></div>';
-    if (state.guests.length) {
-      h += '<div class="grid">' + state.guests.map(function (g) {
-        var img = (g.images && g.images[0]) || ph(g.name);
-        var ph2 = String(g.phone || '').replace(/\D/g, '');
-        if (ph2.indexOf('0') === 0) ph2 = '2' + ph2;
-        return '<div class="card"><div class="thumb"><img loading="lazy" src="' + esc(img) + '" alt="' + esc(g.name) + '"></div>' +
-          '<div class="card-body"><div class="card-name">' + esc(g.name) + '</div>' +
-          (g.caption ? '<div class="card-unit">' + esc(g.caption) + '</div>' : '') +
-          (ph2 ? '<a class="btn btn-ghost" style="margin-top:8px;padding:9px;font-size:13px" href="https://wa.me/' + ph2 + '?text=' + encodeURIComponent('شفت شغلك في مطبخ توتا وعايز أطلب') + '" target="_blank" rel="noopener">كلم صاحب الشغل</a>' : '') +
-          '</div></div>';
-      }).join('') + '</div>';
-    } else {
-      h += emptyBox('🖼️', 'لسه مفيش أعمال معروضة. كن أول واحد يعرض شغله — ارفع صورك من الفورم اللي تحت.');
-    }
+    h += '<section class="sc-section"><div class="sc-head"><h2>أحدث الإضافات</h2>' +
+      '<span class="sc-count">' + latest.length + ' من ' + all.length + '</span></div>';
+    h += latest.length
+      ? '<div class="sc-latest">' + latest.map(scFeature).join('') + '</div>'
+      : '<div class="sc-empty"><span class="big">🌿</span>لسه مفيش حد عرض شغله. أول عمل يتنشر هيظهر هنا بالتفصيل — وانت ممكن تكون أول واحد.</div>';
     h += '</section>';
 
-    h += '<section class="section" id="gwSubmit"><div class="section-head"><h2 class="section-title"><span class="dot"></span>ارفع شغلك</h2></div>' +
-      '<p style="font-size:13.5px;color:#8C6A79;line-height:1.9;margin-bottom:12px">اكتب اسمك ووصف قصير لشغلك، وارفع من صورة لـ ٣ صور. هنراجع الطلب وأول ما نوافق عليه هيظهر في المعرض فوق.</p>';
-    h += '<form class="rv-form" id="gwForm">' +
+    h += '<section class="sc-section" id="scGallery"><div class="sc-head"><h2>كل الأعمال</h2>' +
+      '<span class="sc-count">' + all.length + ' عمل</span></div>';
+    h += all.length
+      ? '<div class="sc-grid">' + all.map(scTile).join('') + '</div>'
+      : '<div class="sc-empty"><span class="big">🖼️</span>المعرض لسه فاضي. أول ما توافق على أعمال جديدة هتلاقيها كلها هنا.</div>';
+    h += '</section>';
+
+    h += '<section class="sc-section" id="gwSubmit"><div class="sc-head"><h2>ارفع شغلك</h2></div>' +
+      '<form class="sc-form" id="gwForm">' +
       '<div class="field"><label>اسمك *</label><input name="name" maxlength="60" required placeholder="مثال: أم يوسف"></div>' +
       '<div class="field"><label>رقم واتساب</label><input name="phone" inputmode="tel" maxlength="20" placeholder="01xxxxxxxxx"></div>' +
       '<div class="field"><label>وصف قصير لشغلك</label><textarea name="caption" rows="3" maxlength="300" placeholder="بتعملي إيه؟ وحاجات تانية تحبي تقوليها"></textarea></div>' +
       '<div class="field"><label>صور شغلك (١ لـ ٣ صور)</label><input type="file" name="images" accept="image/*" multiple></div>' +
-      '<button class="btn btn-primary" type="submit">ابعت شغلك للمراجعة</button><div id="gwMsg"></div></form></section>';
+      '<button class="sc-submit" type="submit">ابعت شغلك للمراجعة</button><div id="gwMsg"></div>' +
+      '<div class="sc-note">بنراجع كل طلب قبل النشر. اكتب اسمك ورقم واتساب صح عشان الناس تعرف تكلمك.</div></form></section>';
     return h;
   }
 
@@ -449,6 +472,7 @@
     else html = viewHome();
 
     app.innerHTML = html;
+    document.body.classList.toggle('theme-showcase', r.path === 'showcase');
     var nav = { home: 'home', categories: 'categories', category: 'categories', product: 'categories', works: 'works', recipes: 'recipes', recipe: 'recipes', about: 'home', showcase: 'showcase' }[r.path] || 'home';
     Array.prototype.forEach.call(document.querySelectorAll('.bottomnav a'), function (a) {
       a.classList.toggle('on', a.getAttribute('data-nav') === nav);
