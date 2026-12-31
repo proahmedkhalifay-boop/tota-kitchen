@@ -657,20 +657,37 @@
     var btn = document.getElementById('orderBtn');
     if (btn) btn.disabled = true;
     if (ui.codePercent && ui.code) sb.rpc('use_code', { p_code: ui.code }).then(function () {}, function () {});
-    function openWa() {
-      if (btn) btn.disabled = false;
-      window.open('https://wa.me/' + waNum() + '?text=' + encodeURIComponent(text), '_blank');
+    openWhatsApp(text, btn);
+  }
+
+  function isPhone() {
+    return /Android|iPhone|iPad|iPod|Windows Phone|Mobile/i.test(navigator.userAgent);
+  }
+
+  /* يفتح تطبيق واتساب مباشرة على الموبايل، ولو التطبيق مش موجود يروح على wa.me */
+  function openWhatsApp(text, btn) {
+    var num = waNum();
+    var web = 'https://wa.me/' + num + '?text=' + encodeURIComponent(text);
+    if (btn) setTimeout(function () { btn.disabled = false; }, 2500);
+    if (!isPhone()) {
+      window.open(web, '_blank');
+      return;
     }
-    if (!img || !navigator.canShare) { openWa(); return; }
-    fetch(img, { mode: 'cors' }).then(function (r) { return r.blob(); }).then(function (blob) {
-      var file = new File([blob], 'tota-' + Date.now() + '.jpg', { type: blob.type || 'image/jpeg' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        if (btn) btn.disabled = false;
-        navigator.share({ files: [file], text: text, title: p.name }).catch(openWa);
-      } else {
-        openWa();
-      }
-    }).catch(openWa);
+    var fell = false;
+    function fallback() {
+      if (fell || document.hidden) return;
+      fell = true;
+      window.location.href = web;
+    }
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) fell = true;
+    }, { once: true });
+    setTimeout(fallback, 1600);
+    try {
+      window.location.href = 'whatsapp://send?phone=' + num + '&text=' + encodeURIComponent(text);
+    } catch (e) {
+      fallback();
+    }
   }
 
   /* ---------- analytics ---------- */
@@ -712,7 +729,7 @@
       var p = state.products.filter(function (x) { return x.id === r.id; })[0];
       if (p) { orderOnWhatsApp(p); return; }
     }
-    window.open('https://wa.me/' + waNum() + '?text=' + encodeURIComponent('أهلاً مطبخ توتا 👋 عايز أستفسر عن الطلبات'), '_blank');
+    openWhatsApp('أهلاً مطبخ توتا 👋 عايز أستفسر عن الطلبات');
   });
 
   if ('serviceWorker' in navigator) {
