@@ -7,15 +7,8 @@
   var state = { categories: [], products: [], works: [], recipes: [], top: [], settings: {}, guests: [], ready: false, error: null, search: '' };
   var ui = { gal: 0, size: 0, qty: 1, servings: 0, code: '', codePercent: 0, codeMsg: '', pickDate: '' };
 
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
-  function money(n) {
-    var v = Number(n) || 0;
-    return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(v) + ' ج.م';
-  }
+  var esc = TotaShared.esc;
+  var money = TotaShared.money;
   /* أقل مدة تحضير بالساعات (من إعدادات الأدمن، الافتراضي 24) */
   function leadHours() {
     var n = Number(state.settings && state.settings.lead_hours);
@@ -35,10 +28,7 @@
     try { return new Date(iso + 'T12:00:00').toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' }); }
     catch (e) { return iso; }
   }
-  function fmtDate(d) {
-    try { return new Date(d).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' }); }
-    catch (e) { return ''; }
-  }
+  var fmtDate = TotaShared.fmtDate;
   function waNum() { return String(cfg.WHATSAPP || '201142307953').replace(/\D/g, ''); }
   function absUrl(u) {
     if (!u) return '';
@@ -887,23 +877,23 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-thumb]'), function (t) {
       t.addEventListener('click', function () {
         ui.gal = Number(this.getAttribute('data-thumb'));
-        render();
+        refreshProduct(p);
       });
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-gal]'), function (b) {
       b.addEventListener('click', function () {
         var imgs = (p.images && p.images.length) ? p.images : [ph(p.name)];
         ui.gal = (ui.gal + Number(this.getAttribute('data-gal')) + imgs.length) % imgs.length;
-        render();
+        refreshProduct(p);
       });
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-size]'), function (b) {
-      b.addEventListener('click', function () { ui.size = Number(this.getAttribute('data-size')); render(); });
+      b.addEventListener('click', function () { ui.size = Number(this.getAttribute('data-size')); refreshProduct(p); });
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-qty]'), function (b) {
       b.addEventListener('click', function () {
         ui.qty = Math.max(1, Math.min(99, ui.qty + Number(this.getAttribute('data-qty'))));
-        render();
+        refreshProduct(p);
       });
     });
     bindDatePicker();
@@ -924,7 +914,8 @@
         if (res.error || !row) { msg.textContent = 'مش عارفين نتأكد من الكود دلوقتي'; return; }
         if (!row.ok) { ui.codePercent = 0; ui.code = ''; msg.textContent = '❌ ' + (row.reason || 'الكود مش شغال'); return; }
         ui.code = row.code; ui.codePercent = row.percent;
-        var y = window.scrollY; render(); window.scrollTo(0, y);
+        refreshProduct(p);
+        msg.textContent = '✅ كود ' + row.code + ' — خصم إضافي ' + row.percent + '%';
       });
     });
 
@@ -1136,6 +1127,30 @@
     window.open(wa, '_blank');
   }
 
+  function refreshProduct(p) {
+    var imgs = (p.images && p.images.length) ? p.images : [ph(p.name)];
+    if (ui.gal >= imgs.length) ui.gal = 0;
+    var sizes = Array.isArray(p.sizes) ? p.sizes.filter(function (s) { return s && (s.label || s.price); }) : [];
+    var d = discountOf(p);
+    var idx = sizes.length ? Math.min(ui.size, sizes.length - 1) : -1;
+    var basePrice = sizes.length ? Number(sizes[idx].price) || 0 : Number(p.price) || 0;
+    var unit = sizes.length ? (sizes[idx].label || p.unit || '') : (p.unit || '');
+    var unitPrice = d ? Math.round(basePrice * (100 - d.pct)) / 100 : basePrice;
+    if (ui.codePercent) unitPrice = Math.round(unitPrice * (100 - ui.codePercent)) / 100;
+    var gi = document.getElementById('galImg');
+    if (gi && gi.getAttribute('src') !== imgs[ui.gal]) gi.setAttribute('src', imgs[ui.gal]);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-thumb]'), function (t) {
+      t.classList.toggle('on', Number(t.getAttribute('data-thumb')) === ui.gal);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.gal-dots i'), function (dot, i) { dot.classList.toggle('on', i === ui.gal); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-size]'), function (b) {
+      b.classList.toggle('on', Number(b.getAttribute('data-size')) === ui.size);
+    });
+    var q = document.getElementById('qtyVal'); if (q) q.textContent = ui.qty;
+    var pr = document.getElementById('pdPrice'); if (pr) pr.textContent = money(unitPrice);
+    var un = document.getElementById('pdUnit'); if (un) un.textContent = unit + (sizes.length ? '' : ' — السعر للوحدة');
+    var tt = document.getElementById('pdTotal'); if (tt) tt.textContent = money(unitPrice * ui.qty);
+  }
   function bindDatePicker() {
     var el = document.getElementById('pickDate');
     if (!el) return;

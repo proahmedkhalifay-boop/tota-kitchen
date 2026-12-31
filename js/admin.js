@@ -28,12 +28,8 @@
   var S = { session: null, ready: false, tab: 'products', editing: null, busy: false, toast: null };
   var D = { categories: [], products: [], recipes: [], works: [], reviews: [], guests: [], settings: {}, codes: [], visits: [], views: [], searches: [] };
 
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
-  function money(n) { return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(Number(n) || 0) + ' ج.م'; }
+  var esc = TotaShared.esc;
+  var money = TotaShared.money;
   function showToast(msg, isErr) {
     if (!isErr) window.__totaDirty = false;
     var old = document.querySelector('.toast');
