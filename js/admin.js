@@ -26,7 +26,7 @@
   });
   var root = document.getElementById('admin');
   var S = { session: null, ready: false, tab: 'products', editing: null, busy: false, toast: null };
-  var D = { categories: [], products: [], recipes: [], works: [], reviews: [], guests: [], settings: {}, codes: [], visits: [], views: [], searches: [] };
+  var D = { categories: [], products: [], recipes: [], works: [], reviews: [], guests: [], settings: {}, codes: [], visits: [], views: [], searches: [], design: [] };
   var DEFAULT_TRUST = 'مفيش دفع أونلاين — بتتكلم معانا على واتساب ونتفق على كل التفاصيل قبل ما نبدأ';
   var DEFAULT_PWA = 'ثبّت مطبخ توتا على شاشتك واطلب في ثانية';
   function on(key) { var v = D.settings[key]; return v == null || v === '' ? true : String(v) !== '0'; }
@@ -90,7 +90,8 @@
       sb.from('discount_codes').select('*').order('created_at', { ascending: false }),
       sb.from('site_visits').select('*').order('day', { ascending: false }).limit(60),
       sb.from('product_views').select('*').limit(3000),
-      sb.from('search_logs').select('*').order('created_at', { ascending: false }).limit(100)
+      sb.from('search_logs').select('*').order('created_at', { ascending: false }).limit(100),
+      sb.from('design_requests').select('*').order('created_at', { ascending: false })
     ]).then(function (r) {
       var err = r.map(function (x) { return x.error; }).filter(Boolean)[0];
       if (err) showToast('مشكلة في تحميل البيانات: ' + (err.message || ''), true);
@@ -106,6 +107,7 @@
       D.visits = r[8].data || [];
       D.views = r[9].data || [];
       D.searches = r[10].data || [];
+      D.design = r[11].data || [];
     });
   }
 
@@ -118,7 +120,8 @@
       '<button class="btn-sm gear" data-act="tab" data-tab="settings" title="الإعدادات" aria-label="الإعدادات">⚙ <span class="gear-txt">الإعدادات</span></button>' +
       '<a class="btn-sm" href="index.html">المتجر</a>' +
       '<button class="btn-sm danger" data-act="signout">خروج</button></div></div>';
-    var tabs = [['products', 'الأصناف'], ['categories', 'الأقسام'], ['recipes', 'الوصفات'], ['works', 'أعمالي'], ['reviews', 'التقييمات'], ['guests', 'اعرض شغلك'], ['stats', 'الإحصائيات'], ['settings', 'الإعدادات']];
+    var newReq = (D.design || []).filter(function (r) { return r.status === 'new'; }).length;
+    var tabs = [['products', 'الأصناف'], ['categories', 'الأقسام'], ['recipes', 'الوصفات'], ['works', 'أعمالي'], ['custom', 'طلبات التصميم' + (newReq ? ' (' + newReq + ')' : '')], ['reviews', 'التقييمات'], ['guests', 'اعرض شغلك'], ['stats', 'الإحصائيات'], ['settings', 'الإعدادات']];
     h += '<div class="tabs no-print">' + tabs.map(function (t) {
       return '<button data-act="tab" data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
     }).join('') + '</div>';
@@ -134,6 +137,7 @@
     if (S.tab === 'categories') return categoriesHTML();
     if (S.tab === 'recipes') return recipesHTML();
     if (S.tab === 'works') return worksHTML();
+    if (S.tab === 'custom') return customHTML();
     if (S.tab === 'reviews') return reviewsHTML();
     if (S.tab === 'guests') return guestsHTML();
     if (S.tab === 'stats') return statsHTML();
@@ -414,6 +418,37 @@
     return h;
   }
 
+  /* ---------- طلبات التصميم الخاص ---------- */
+  function customHTML() {
+    var list = D.design || [];
+    var h = '<div class="panel"><h2>طلبات التصميم الخاص</h2>' +
+      '<div class="hint" style="margin-bottom:12px">كل طلب جاي من صفحة «' + esc(D.settings.custom_title || 'اطلب تصميمك') + '» في المتجر، ومعاه صورة التصميم ورقم العميل. السعر انت اللي بتحدده — مفيش أي سعر بيتحسب لوحده.</div>';
+    h += list.length ? list.map(function (r) {
+      var wa = String(r.phone || '').replace(/\D/g, '');
+      if (wa.indexOf('0') === 0) wa = '2' + wa;
+      var msg = encodeURIComponent('أهلاً ' + (r.name || '') + '، بخصوص طلب التصميم بتاعك في مطبخ توتا');
+      return '<div class="cx-req' + (r.status === 'new' ? ' new' : '') + '">' +
+        '<a class="cx-req-img" href="' + esc(r.image_url || '') + '" target="_blank" rel="noopener" title="افتح الصورة بالحجم الكامل">' +
+          (r.image_url ? '<img src="' + esc(r.image_url) + '" alt="صورة التصميم">' : '<span>🖼️</span>') + '</a>' +
+        '<div class="cx-req-body">' +
+          '<div class="cx-req-top"><b>' + esc(r.name || 'بدون اسم') + '</b>' +
+            (r.status === 'new' ? '<span class="cx-tag">جديد</span>' : '<span class="cx-tag done">اترد عليه</span>') + '</div>' +
+          '<div class="cx-req-meta"><a href="https://wa.me/' + wa + '?text=' + msg + '" target="_blank" rel="noopener" dir="ltr">' + esc(r.phone || '') + '</a></div>' +
+          (r.notes ? '<div class="cx-req-notes">' + esc(r.notes) + '</div>' : '') +
+          '<div class="cx-req-date">' + esc(new Date(r.created_at).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' })) + '</div>' +
+          '<div class="cx-req-acts">' +
+            '<input class="cx-price" id="cxPrice-' + r.id + '" placeholder="السعر اللي قلته" value="' + esc(r.price || '') + '">' +
+            '<button class="btn-sm primary" data-act="cx-price" data-id="' + r.id + '">حفظ السعر</button>' +
+            (r.status === 'new' ? '<button class="btn-sm" data-act="cx-done" data-id="' + r.id + '">اترد عليه ✓</button>'
+              : '<button class="btn-sm" data-act="cx-new" data-id="' + r.id + '">رجّعه جديد</button>') +
+            '<button class="btn-sm danger" data-act="del" data-kind="design_requests" data-id="' + r.id + '">حذف</button>' +
+          '</div>' +
+        '</div></div>';
+    }).join('') : '<div class="empty"><span class="big">🎨</span>لسه مفيش طلبات تصميم.</div>';
+    h += '</div>';
+    return h;
+  }
+
   /* ---------- reviews ---------- */
   function homeIds() {
     return String(D.settings.home_review_ids || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
@@ -531,6 +566,12 @@
       '<label class="switch" style="margin:14px 0 8px"><input type="checkbox" id="pwaOn" ' + (on('pwa_on') ? 'checked' : '') + '> بانر «ثبّت المتجر كتطبيق»</label>' +
       '<div class="field"><label>نص البانر</label><input id="pwaText" value="' + esc(D.settings.pwa_text || DEFAULT_PWA) + '"></div>' +
       '<button class="btn btn-primary" data-act="save-shop" style="max-width:220px;margin-top:8px">حفظ إعدادات المتجر</button></div>' +
+      '<div class="panel"><h2>طلب تصميم خاص</h2>' +
+      '<div class="hint" style="margin-bottom:10px">العميل يرفع صورة التصميم اللي عاجبه وتوصلك في تاب «طلبات التصميم» مع رقمه وصورته — وانت تحدد السعر وترد عليه على واتساب. مفيش أي سعر بيتحسب لوحده.</div>' +
+      '<label class="switch"><input type="checkbox" id="cxOn" ' + (on('custom_on') ? 'checked' : '') + '> فعّل «اطلب تصميمك» في المتجر</label>' +
+      '<div class="field"><label>عنوان الصفحة</label><input id="cxTitle" value="' + esc(D.settings.custom_title || 'اطلب تصميمك') + '"></div>' +
+      '<div class="field"><label>الجملة التوضيحية</label><textarea id="cxIntro" rows="2">' + esc(D.settings.custom_intro || 'عندك تصميم أو صورة عاجبتك وعايزها تتعمل؟ ارفع الصورة واكتب ملاحظاتك، وإحنا نبعتلك السعر على واتساب.') + '</textarea></div>' +
+      '<button class="btn btn-primary" data-act="save-custom" style="max-width:220px">حفظ الإعدادات</button></div>' +
       '<div class="panel"><h2>الطلبات</h2>' +
       '<div class="field" style="max-width:260px"><label>أقل مدة تحضير (بالساعات)</label>' +
       '<input id="leadHours" type="number" min="0" max="720" step="1" value="' + esc(Number(D.settings.lead_hours) >= 0 && D.settings.lead_hours != null ? D.settings.lead_hours : 24) + '">' +
@@ -814,12 +855,45 @@
       ]).then(function () { loadAll().then(render); });
       return;
     }
+    if (act === 'cx-price') {
+      var cpid = el.getAttribute('data-id');
+      var cpin = document.getElementById('cxPrice-' + cpid);
+      sb.from('design_requests').update({ price: (cpin ? cpin.value.trim() : '') || null }).eq('id', cpid).then(function (res) {
+        if (res.error) { showToast('مشكلة: ' + res.error.message, true); return; }
+        showToast('تم حفظ السعر ✓');
+        loadAll().then(render);
+      });
+      return;
+    }
+    if (act === 'cx-done' || act === 'cx-new') {
+      var csid = el.getAttribute('data-id');
+      sb.from('design_requests').update({ status: act === 'cx-done' ? 'done' : 'new' }).eq('id', csid).then(function (res) {
+        if (res.error) { showToast('مشكلة: ' + res.error.message, true); return; }
+        loadAll().then(render);
+      });
+      return;
+    }
+    if (act === 'save-custom') {
+      function cval(id) { var e = document.getElementById(id); return e ? e.value : ''; }
+      var cpairs = [
+        { key: 'custom_on', value: document.getElementById('cxOn') && document.getElementById('cxOn').checked ? '1' : '0' },
+        { key: 'custom_title', value: cval('cxTitle').trim() || 'اطلب تصميمك' },
+        { key: 'custom_intro', value: cval('cxIntro').trim() }
+      ];
+      sb.from('settings').upsert(cpairs).then(function (res) {
+        if (res.error) { showToast('مشكلة: ' + res.error.message, true); return; }
+        showToast('تم حفظ إعدادات طلب التصميم ✓');
+        loadAll().then(render);
+      });
+      return;
+    }
     if (act === 'del') {
       var kind2 = el.getAttribute('data-kind');
       var id = el.getAttribute('data-id');
-      var labels = { products: 'الصنف', categories: 'القسم', recipes: 'الوصفة', works: 'الصورة', reviews: 'التقييم', guest_works: 'العمل', discount_codes: 'الكود' };
+      var labels = { products: 'الصنف', categories: 'القسم', recipes: 'الوصفة', works: 'الصورة', reviews: 'التقييم', guest_works: 'العمل', discount_codes: 'الكود', design_requests: 'طلب التصميم' };
       if (!window.confirm('متأكد من حذف ' + (labels[kind2] || 'العنصر') + '؟')) return;
-      var doomed = kind2 === 'works' ? (D.works.filter(function (w) { return w.id === id; })[0] || {}).image : null;
+      var doomed = kind2 === 'works' ? (D.works.filter(function (w) { return w.id === id; })[0] || {}).image
+        : (kind2 === 'design_requests' ? (D.design.filter(function (w) { return w.id === id; })[0] || {}).image_url : null);
       sb.from(kind2).delete().eq('id', id).then(function (res) {
         if (res.error) { showToast('مشكلة في الحذف: ' + res.error.message, true); return; }
         showToast('تم الحذف');

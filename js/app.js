@@ -306,6 +306,11 @@
     if (setOn('coupon_on') && String(state.settings.coupon_banner_text || '').trim()) {
       h += '<div class="coupon-strip">' + esc(String(state.settings.coupon_banner_text).trim()) + '</div>';
     }
+    if (setOn('custom_on')) {
+      h += '<a class="cx-banner" href="#/custom"><span class="cx-banner-ico">🎨</span>' +
+        '<span class="cx-banner-tx"><b>' + esc(customTitle()) + '</b><span>عندك تصميم أو صورة عاجبتك؟ ابعتها وإحنا نعملها ونبعتلك السعر على واتساب.</span></span>' +
+        '<span class="cx-banner-cta">ابعت صورتك ←</span></a>';
+    }
 
     h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>الأقسام</h2>' +
       '<a class="link-more" href="#/categories">شوف الكل</a></div>';
@@ -490,6 +495,7 @@
         '<button class="btn btn-ghost" id="addCartBtn" style="margin-top:10px">أضف للسلة 🛒</button>' +
         '<div id="addCartMsg" class="add-cart-msg" role="status" aria-live="polite"></div>';
     }
+    if (setOn('custom_on')) h += '<a class="btn btn-ghost" href="#/custom" style="margin-top:10px">🎨 عايز تصميم خاص؟ ابعتلنا صورتك</a>';
     h += '<button class="btn btn-ghost" id="shareBtn" style="margin-top:10px">شارك الصنف ↗</button>' +
       '<button class="btn btn-ghost" id="cardBtn" style="margin-top:10px">اعمل كارت وشاركه 🖼️</button><div id="cardMsg"></div>';
     h += '<a class="btn btn-ghost" style="margin-top:10px" href="https://wa.me/' + waNum() + '" target="_blank" rel="noopener">كلمني على واتساب</a>';
@@ -724,6 +730,164 @@
     return h;
   }
 
+  /* ---------- طلب تصميم خاص ---------- */
+  function customTitle() {
+    return String(state.settings.custom_title || 'اطلب تصميمك').trim();
+  }
+  function customIntro() {
+    return String(state.settings.custom_intro || 'عندك تصميم أو صورة عاجبتك وعايزها تتعمل؟ ارفع الصورة واكتب ملاحظاتك، وإحنا نبعتلك السعر على واتساب.').trim();
+  }
+  function viewCustom() {
+    var h = header() + '<a class="back" href="#/home">→ الرئيسية</a>';
+    h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>' + esc(customTitle()) + '</h2></div>';
+    h += '<p class="cx-intro">' + esc(customIntro()) + '</p>';
+    h += '<form class="cx-form" id="cxForm" novalidate>' +
+      '<div class="field"><label for="cxName">اسمك</label><input id="cxName" name="name" maxlength="60" placeholder="مثال: منى"></div>' +
+      '<div class="field"><label for="cxPhone">رقم واتساب</label><input id="cxPhone" name="phone" type="tel" inputmode="tel" maxlength="20" placeholder="01xxxxxxxxx" dir="ltr"></div>' +
+      '<div class="field"><label>صورة التصميم</label>' +
+        '<div class="cx-drop" id="cxDrop" role="button" tabindex="0" aria-label="ارفع صورة التصميم">' +
+          '<input type="file" id="cxFile" accept="image/*" hidden>' +
+          '<div class="cx-drop-in" id="cxDropIn"><span class="cx-big">🖼️</span><b>ارفع صورة التصميم</b><span class="cx-sub">صوّر التصميم بالموبايل أو اختار صورة من المعرض</span></div>' +
+          '<img id="cxPreview" alt="الصورة المختارة" hidden>' +
+          '<button type="button" class="cx-clear" id="cxClear" hidden aria-label="شيل الصورة">×</button>' +
+        '</div>' +
+        '<div class="cx-bar" id="cxBar" hidden><i id="cxBarFill"></i></div>' +
+        '<div class="cx-up" id="cxUp" role="status" aria-live="polite"></div>' +
+      '</div>' +
+      '<div class="field"><label for="cxNotes">ملاحظات (اختياري)</label><textarea id="cxNotes" name="notes" rows="3" maxlength="600" placeholder="الحجم، المناسبة، الألوان، التاريخ اللي محتاجه…"></textarea></div>' +
+      '<button class="btn btn-primary" type="submit" id="cxSubmit">ابعت الطلب</button>' +
+      '<div class="cx-hint">مفيش دفع أونلاين — بنرد عليك على واتساب بالسعر والتفاصيل.</div>' +
+      '<div id="cxMsg" class="cx-msg" role="status" aria-live="polite"></div>' +
+      '</form></section>';
+    return h;
+  }
+  function customDone(name) {
+    var box = document.getElementById('cxForm');
+    if (!box) return;
+    var wa = waNum();
+    var card = document.createElement('div');
+    card.className = 'cx-ok';
+    card.innerHTML = '<div class="cx-ok-ico">✅</div><h3>وصلنا طلبك</h3>' +
+      '<p>هنبص على التصميم ونبعتلك السعر على واتساب في أقرب وقت. لو حابب تتابع، كلمنا على واتساب.</p>' +
+      '<a class="btn btn-wa" href="https://wa.me/' + wa + '?text=' + encodeURIComponent('بعتلك طلب تصميم خاص' + (name ? ' باسم ' + name : '')) + '">تابع على واتساب</a>' +
+      '<a class="back" href="#/home" style="display:inline-block;margin-top:12px">→ رجوع للرئيسية</a>';
+    box.parentNode.replaceChild(card, box);
+  }
+  function compressImg(file, maxPx) {
+    return new Promise(function (resolve) {
+      if (!/^image\//.test(file.type) || /gif|svg/i.test(file.type)) { resolve(file); return; }
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var scale = Math.min(1, maxPx / Math.max(img.width, img.height));
+          var c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * scale));
+          c.height = Math.max(1, Math.round(img.height * scale));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          c.toBlob(function (blob) { URL.revokeObjectURL(url); resolve(blob || file); }, 'image/jpeg', 0.85);
+        } catch (e) { URL.revokeObjectURL(url); resolve(file); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+      img.src = url;
+    });
+  }
+  /* رفع صورة التصميم بنسبة تقدم — بيشتغل حتى على نت ضعيف */
+  function uploadDesignImage(file, onProgress) {
+    return compressImg(file, 1400).then(function (body) {
+      var path = 'design/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
+      var endpoint = cfg.SUPABASE_URL + '/storage/v1/object/media/' + path;
+      return new Promise(function (resolve, reject) {
+        var x = new XMLHttpRequest();
+        x.open('POST', endpoint, true);
+        x.setRequestHeader('apikey', cfg.SUPABASE_ANON_KEY);
+        x.setRequestHeader('Authorization', 'Bearer ' + cfg.SUPABASE_ANON_KEY);
+        x.setRequestHeader('Content-Type', 'image/jpeg');
+        x.setRequestHeader('x-upsert', 'false');
+        if (x.upload) x.upload.onprogress = function (e) {
+          if (e.lengthComputable && onProgress) onProgress(Math.max(1, Math.round(e.loaded / e.total * 100)));
+        };
+        x.onload = function () {
+          if (x.status >= 200 && x.status < 300) resolve(cfg.SUPABASE_URL + '/storage/v1/object/public/media/' + path);
+          else reject(new Error('upload ' + x.status));
+        };
+        x.onerror = function () { reject(new Error('network')); };
+        x.send(body);
+      });
+    });
+  }
+  function bindCustom() {
+    var form = document.getElementById('cxForm');
+    if (!form) return;
+    var drop = document.getElementById('cxDrop');
+    var fileIn = document.getElementById('cxFile');
+    var preview = document.getElementById('cxPreview');
+    var dropIn = document.getElementById('cxDropIn');
+    var clearBtn = document.getElementById('cxClear');
+    var bar = document.getElementById('cxBar');
+    var fill = document.getElementById('cxBarFill');
+    var upMsg = document.getElementById('cxUp');
+    var msg = document.getElementById('cxMsg');
+    var submit = document.getElementById('cxSubmit');
+    var picked = null;
+    function pick(f) {
+      if (!f) return;
+      if (!/^image\//.test(f.type)) { upMsg.textContent = 'الملف لازم يكون صورة.'; return; }
+      if (f.size > 12 * 1024 * 1024) { upMsg.textContent = 'الصورة كبيرة جدًا — اختار صورة أصغر.'; return; }
+      picked = f;
+      upMsg.textContent = '';
+      preview.src = URL.createObjectURL(f);
+      preview.hidden = false;
+      dropIn.hidden = true;
+      clearBtn.hidden = false;
+    }
+    drop.addEventListener('click', function (e) {
+      if (e.target === clearBtn) return;
+      fileIn.click();
+    });
+    drop.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileIn.click(); }
+    });
+    fileIn.addEventListener('change', function () { pick(this.files && this.files[0]); });
+    clearBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      picked = null; fileIn.value = '';
+      preview.hidden = true; preview.removeAttribute('src');
+      dropIn.hidden = false; clearBtn.hidden = true; upMsg.textContent = '';
+    });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (submit.disabled) return;
+      var name = (document.getElementById('cxName').value || '').trim();
+      var phone = (document.getElementById('cxPhone').value || '').trim();
+      var notes = (document.getElementById('cxNotes').value || '').trim();
+      if (name.length < 2) { msg.className = 'cx-msg err'; msg.textContent = 'اكتب اسمك الأول.'; return; }
+      if (phone.replace(/\D/g, '').length < 8) { msg.className = 'cx-msg err'; msg.textContent = 'اكتب رقم واتساب صح.'; return; }
+      if (!picked) { msg.className = 'cx-msg err'; msg.textContent = 'ارفع صورة التصميم الأول.'; return; }
+      submit.disabled = true;
+      submit.textContent = 'بنرفع الصورة…';
+      msg.className = 'cx-msg'; msg.textContent = '';
+      bar.hidden = false; fill.style.width = '0%';
+      uploadDesignImage(picked, function (pct) {
+        fill.style.width = pct + '%';
+        upMsg.textContent = 'بيتم الرفع… ' + TotaShared.arNum(pct) + '٪';
+      }).then(function (imageUrl) {
+        submit.textContent = 'بنبعت الطلب…';
+        return sb.from('design_requests').insert({ name: name, phone: phone, notes: notes || null, image_url: imageUrl }).then(function (res) {
+          if (res.error) throw res.error;
+          customDone(name);
+        });
+      }).catch(function () {
+        submit.disabled = false;
+        submit.textContent = 'ابعت الطلب';
+        bar.hidden = true; fill.style.width = '0%';
+        upMsg.textContent = '';
+        msg.className = 'cx-msg err';
+        msg.textContent = 'مش عارفين نرفع الصورة دلوقتي — اتأكد من النت وجرب تاني.';
+      });
+    });
+  }
+
   function viewWorks() {
     var h = header();
     h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>آخر أعمالي</h2></div>' +
@@ -775,6 +939,7 @@
     else if (r.path === 'about') html = viewAbout();
     else if (r.path === 'showcase') html = (r.id === 'w') ? viewWorkDetail(r.sub) : viewShowcase(r.id === 'demo');
     else if (r.path === 'cart') html = viewCart();
+    else if (r.path === 'custom') html = viewCustom();
     else html = viewHome();
 
     app.innerHTML = html;
@@ -783,16 +948,17 @@
     showPwaBar();
     syncCartBadge();
     document.body.classList.toggle('theme-showcase', r.path === 'showcase');
-    var nav = { home: 'home', categories: 'categories', category: 'categories', product: 'categories', works: 'works', recipes: 'recipes', recipe: 'recipes', about: 'home', showcase: 'showcase', cart: 'categories' }[r.path] || 'home';
+    var nav = { home: 'home', categories: 'categories', category: 'categories', product: 'categories', works: 'works', recipes: 'recipes', recipe: 'recipes', about: 'home', showcase: 'showcase', cart: 'categories', custom: 'home' }[r.path] || 'home';
     Array.prototype.forEach.call(document.querySelectorAll('.bottomnav a'), function (a) {
       var on = a.getAttribute('data-nav') === nav;
       a.classList.toggle('on', on);
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     revealInit();
-    document.title = ({ home: 'مطبخ توتا | حلويات بيتي ووصفات مصرية', recipes: 'وصفات مصرية | مطبخ توتا', works: 'آخر أعمالي | مطبخ توتا', categories: 'الأصناف | مطبخ توتا', showcase: 'اعرض شغلك | مطبخ توتا', cart: 'سلة الطلب | مطبخ توتا' })[r.path] || 'مطبخ توتا';
+    document.title = ({ home: 'مطبخ توتا | حلويات بيتي ووصفات مصرية', recipes: 'وصفات مصرية | مطبخ توتا', works: 'آخر أعمالي | مطبخ توتا', categories: 'الأصناف | مطبخ توتا', showcase: 'اعرض شغلك | مطبخ توتا', cart: 'سلة الطلب | مطبخ توتا', custom: 'اطلب تصميمك | مطبخ توتا' })[r.path] || 'مطبخ توتا';
     if (r.path === 'showcase' && r.id === 'w') document.title = 'شغل في معرض مطبخ توتا | مطبخ توتا';
     bind(r);
+    if (r.path === 'custom') bindCustom();
   }
 
   /* long-press on the store logo opens the admin login (same tab) */

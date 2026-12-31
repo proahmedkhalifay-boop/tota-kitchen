@@ -132,3 +132,20 @@
   position:static;width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,.94);
   color:var(--burgundy);font-size:11px;font-weight:800;border:none;cursor:pointer;line-height:1
 }
+
+/* ---------- طلبات التصميم ---------- */
+.cx-req{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #F3DEE8}
+.cx-req.new{background:#FFF8FB;border-radius:14px;padding:12px;border-bottom:1px solid #F3DEE8}
+.cx-req-img{width:84px;height:84px;flex:0 0 84px;border-radius:14px;overflow:hidden;background:#FDEAF3;display:flex;align-items:center;justify-content:center;font-size:26px}
+.cx-req-img img{width:100%;height:100%;object-fit:cover}
+.cx-req-body{flex:1;min-width:0}
+.cx-req-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cx-req-top b{font-size:15px;color:#8B0F3D}
+.cx-tag{font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:#8B0F3D;color:#fff}
+.cx-tag.done{background:#E7F6EC;color:#1B7A3E}
+.cx-req-meta{font-size:13px;margin-top:3px}
+.cx-req-meta a{color:#8B0F3D;font-weight:700;text-decoration:none}
+.cx-req-notes{font-size:13px;color:#6B4356;line-height:1.8;margin-top:5px;white-space:pre-line}
+.cx-req-date{font-size:11.5px;color:#9A7B89;margin-top:5px}
+.cx-req-acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.cx-price{border:1px solid #F3DEE8;border-radius:12px;padding:9px 10px;font-family:inherit;font-size:13px}
