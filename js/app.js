@@ -137,6 +137,59 @@
     });
   }
 
+  /* ---------- السلة ---------- */
+  var CART_KEY = 'tota_cart';
+  var cart = (function () {
+    try { var v = JSON.parse(localStorage.getItem(CART_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  })();
+  function saveCart() {
+    try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch (e) {}
+  }
+  function cartCount() { return cart.reduce(function (a, it) { return a + (Number(it.qty) || 1); }, 0); }
+  function sizesOf(p) {
+    return Array.isArray(p.sizes) ? p.sizes.filter(function (x) { return x && (x.label || x.price); }) : [];
+  }
+  function cartUnit(p, sizeIdx) {
+    var sizes = sizesOf(p);
+    var base = sizes.length ? Number(sizes[Math.min(Number(sizeIdx) || 0, sizes.length - 1)].price) || 0 : Number(p.price) || 0;
+    var d = discountOf(p);
+    return d ? Math.round(base * (100 - d.pct)) / 100 : base;
+  }
+  function cartSizeLabel(p, sizeIdx) {
+    var sizes = sizesOf(p);
+    return sizes.length ? (sizes[Math.min(Number(sizeIdx) || 0, sizes.length - 1)].label || '') : '';
+  }
+  function cartItems() {
+    return cart.map(function (it, idx) {
+      var p = state.products.filter(function (x) { return x.id === it.id; })[0];
+      if (!p) return null;
+      return {
+        idx: idx, p: p, qty: Math.max(1, Number(it.qty) || 1), size: Number(it.size) || 0,
+        unit: cartUnit(p, it.size), label: cartSizeLabel(p, it.size),
+        soldout: stockOf(p) === 0
+      };
+    }).filter(Boolean);
+  }
+  function cartTotal(items) {
+    return items.reduce(function (a, i) { return a + i.unit * i.qty; }, 0);
+  }
+  function addToCart(p) {
+    var size = ui.size || 0;
+    var found = cart.filter(function (i) { return i.id === p.id && (Number(i.size) || 0) === size; })[0];
+    if (found) found.qty = Math.min(99, (Number(found.qty) || 1) + ui.qty);
+    else cart.push({ id: p.id, size: size, qty: ui.qty });
+    saveCart();
+    syncCartBadge();
+    return found ? 'اتحدثت الكمية في السلة ✓' : 'اتضاف للسلة ✓';
+  }
+  function syncCartBadge() {
+    var b = document.getElementById('cartBadge');
+    if (!b) return;
+    var n = cartCount();
+    b.textContent = n;
+    b.style.display = n ? 'grid' : 'none';
+  }
+
   /* ---------- shared bits ---------- */
   function header() {
     return '<header class="topbar">' +
@@ -151,6 +204,7 @@
       '<a href="#/recipes">الوصفات</a>' +
       '</nav>' +
       '<div class="topbar-actions">' +
+      '<a class="icon-btn cart-btn" href="#/cart" aria-label="سلة الطلب">🛒<span class="cart-badge" id="cartBadge" style="display:none">0</span></a>' +
       '<a class="icon-btn" href="https://wa.me/' + waNum() + '" target="_blank" rel="noopener" aria-label="واتساب">💬</a>' +
       '</div></header>';
   }
@@ -353,7 +407,9 @@
         '<button class="btn btn-wa" id="orderBtn" disabled style="opacity:.55;cursor:not-allowed">غير متوفر</button>';
     } else {
       if (st !== null && st <= 3) h += '<div class="stock-low">آخر ' + st + ' قطع متاحة</div>';
-      h += '<button class="btn btn-wa" id="orderBtn">اطلب على واتساب</button>';
+      h += '<button class="btn btn-wa" id="orderBtn">اطلب على واتساب</button>' +
+        '<button class="btn btn-ghost" id="addCartBtn" style="margin-top:10px">أضف للسلة 🛒</button>' +
+        '<div id="addCartMsg" class="add-cart-msg" role="status" aria-live="polite"></div>';
     }
     h += '<button class="btn btn-ghost" id="shareBtn" style="margin-top:10px">شارك الصنف ↗</button>';
     h += '<a class="btn btn-ghost" style="margin-top:10px" href="https://wa.me/' + waNum() + '" target="_blank" rel="noopener">كلمني على واتساب</a>';
@@ -543,6 +599,47 @@
     return h;
   }
 
+  function cartDateBlock() {
+    var minD = earliestPick(), maxD = new Date(minD.getTime() + 30 * 864e5);
+    var minIso = isoDate(minD), maxIso = isoDate(maxD);
+    var pickVal = (ui.pickDate && ui.pickDate >= minIso) ? ui.pickDate : '';
+    return '<div class="opt-label">يوم الاستلام أو التسليم</div>' +
+      '<input type="date" id="pickDate" class="date-input" min="' + minIso + '" max="' + maxIso + '" value="' + esc(pickVal) + '" aria-label="يوم الاستلام">' +
+      '<div class="date-hint" id="pickHint" role="status">' + (pickVal
+        ? '✅ ' + esc(fmtPick(pickVal))
+        : 'أقرب ميعاد متاح: ' + esc(fmtPick(minIso)) + (leadHours() ? ' — بنحتاج ' + leadHours() + ' ساعة تحضير' : '')) + '</div>';
+  }
+  function viewCart() {
+    var items = cartItems();
+    var h = header() + '<a class="back" href="#/home">→ الرئيسية</a>';
+    h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>سلة الطلب</h2>' +
+      '<span class="link-more">' + (items.length ? items.length + ' صنف' : 'فاضية') + '</span></div>';
+    if (!items.length) {
+      h += emptyBox('🛒', 'السلة فاضية. اختار اللي يعجبك من الأصناف وارجع هنا تبعت الطلب مرة واحدة.');
+      h += '<div style="text-align:center;margin-top:12px"><a class="back" href="#/categories">→ اتفرج على الأصناف</a></div></section>';
+      return h;
+    }
+    h += '<div class="cart-list">' + items.map(function (it, i) {
+      return '<div class="cart-row' + (it.soldout ? ' sold' : '') + '">' +
+        '<img src="' + esc(imgOf(it.p)) + '" alt="' + esc(it.p.name) + '">' +
+        '<div class="cart-main"><div class="cart-name">' + esc(it.p.name) +
+        (it.label ? ' <span class="cart-size">' + esc(it.label) + '</span>' : '') + '</div>' +
+        (it.soldout
+          ? '<div class="cart-sold">غير متوفر دلوقتي — شيله عشان تكمل</div>'
+          : '<div class="cart-unit">' + money(it.unit) + ' للوحدة</div>') +
+        '<div class="cart-qty"><button data-cq="-1" data-i="' + it.idx + '" aria-label="أقل">−</button>' +
+        '<span>' + it.qty + '</span><button data-cq="1" data-i="' + it.idx + '" aria-label="أكتر">+</button>' +
+        '<button class="cart-rm" data-crm="' + it.idx + '">حذف</button></div></div>' +
+        '<div class="cart-line">' + money(it.unit * it.qty) + '</div></div>';
+    }).join('') + '</div>';
+    h += '<div class="cart-total"><span>الإجمالي</span><b>' + money(cartTotal(items)) + '</b></div>';
+    h += cartDateBlock();
+    h += '<button class="btn btn-wa" id="cartSend" style="margin-top:14px">ابعت الطلب على واتساب</button>';
+    h += '<div id="cartMsg" role="status" aria-live="polite"></div>';
+    h += '<a class="back" href="#/categories" style="display:inline-block;margin-top:14px">→ كمّل تسوق</a></section>';
+    return h;
+  }
+
   function viewWorks() {
     var h = header();
     h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>آخر أعمالي</h2></div>' +
@@ -587,17 +684,19 @@
     else if (r.path === 'works') html = viewWorks();
     else if (r.path === 'about') html = viewAbout();
     else if (r.path === 'showcase') html = (r.id === 'w') ? viewWorkDetail(r.sub) : viewShowcase(r.id === 'demo');
+    else if (r.path === 'cart') html = viewCart();
     else html = viewHome();
 
     app.innerHTML = html;
+    syncCartBadge();
     document.body.classList.toggle('theme-showcase', r.path === 'showcase');
-    var nav = { home: 'home', categories: 'categories', category: 'categories', product: 'categories', works: 'works', recipes: 'recipes', recipe: 'recipes', about: 'home', showcase: 'showcase' }[r.path] || 'home';
+    var nav = { home: 'home', categories: 'categories', category: 'categories', product: 'categories', works: 'works', recipes: 'recipes', recipe: 'recipes', about: 'home', showcase: 'showcase', cart: 'categories' }[r.path] || 'home';
     Array.prototype.forEach.call(document.querySelectorAll('.bottomnav a'), function (a) {
       var on = a.getAttribute('data-nav') === nav;
       a.classList.toggle('on', on);
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
-    document.title = ({ home: 'مطبخ توتا | حلويات بيتي ووصفات مصرية', recipes: 'وصفات مصرية | مطبخ توتا', works: 'آخر أعمالي | مطبخ توتا', categories: 'الأصناف | مطبخ توتا', showcase: 'اعرض شغلك | مطبخ توتا' })[r.path] || 'مطبخ توتا';
+    document.title = ({ home: 'مطبخ توتا | حلويات بيتي ووصفات مصرية', recipes: 'وصفات مصرية | مطبخ توتا', works: 'آخر أعمالي | مطبخ توتا', categories: 'الأصناف | مطبخ توتا', showcase: 'اعرض شغلك | مطبخ توتا', cart: 'سلة الطلب | مطبخ توتا' })[r.path] || 'مطبخ توتا';
     if (r.path === 'showcase' && r.id === 'w') document.title = 'شغل في معرض مطبخ توتا | مطبخ توتا';
     bind(r);
   }
@@ -742,6 +841,29 @@
       });
       return;
     }
+    if (r.path === 'cart') {
+      bindDatePicker();
+      Array.prototype.forEach.call(document.querySelectorAll('[data-cq]'), function (b) {
+        b.addEventListener('click', function () {
+          var i = Number(this.getAttribute('data-i'));
+          var it = cart[i];
+          if (!it) return;
+          it.qty = Math.max(1, Math.min(99, (Number(it.qty) || 1) + Number(this.getAttribute('data-cq'))));
+          saveCart();
+          render();
+        });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-crm]'), function (b) {
+        b.addEventListener('click', function () {
+          cart.splice(Number(this.getAttribute('data-crm')), 1);
+          saveCart();
+          render();
+        });
+      });
+      var sendBtn = document.getElementById('cartSend');
+      if (sendBtn) sendBtn.addEventListener('click', sendCart);
+      return;
+    }
     if (r.path !== 'product') return;
     var p = state.products.filter(function (x) { return x.id === r.id; })[0];
     if (!p) return;
@@ -769,14 +891,12 @@
         render();
       });
     });
-    var pickEl = document.getElementById('pickDate');
-    if (pickEl) pickEl.addEventListener('change', function () {
-      ui.pickDate = this.value;
-      var hint = document.getElementById('pickHint');
-      if (hint) {
-        hint.classList.remove('err');
-        hint.textContent = this.value ? '✅ ' + fmtPick(this.value) : 'اختار يوم الاستلام';
-      }
+    bindDatePicker();
+    var addCartBtn = document.getElementById('addCartBtn');
+    if (addCartBtn) addCartBtn.addEventListener('click', function () {
+      var msg = document.getElementById('addCartMsg');
+      var txt = addToCart(p);
+      if (msg) msg.innerHTML = '<div class="notice ok">' + txt + ' <a href="#/cart" style="font-weight:800;text-decoration:underline">شوف السلة</a></div>';
     });
     var codeBtn = document.getElementById('codeBtn');
     if (codeBtn) codeBtn.addEventListener('click', function () {
@@ -889,6 +1009,40 @@
     window.open(wa, '_blank');
   }
 
+  function bindDatePicker() {
+    var el = document.getElementById('pickDate');
+    if (!el) return;
+    el.addEventListener('change', function () {
+      ui.pickDate = this.value;
+      var hint = document.getElementById('pickHint');
+      if (hint) {
+        hint.classList.remove('err');
+        hint.textContent = this.value ? '✅ ' + fmtPick(this.value) : 'اختار يوم الاستلام';
+      }
+    });
+  }
+  function sendCart() {
+    var box = document.getElementById('cartMsg');
+    function say(t, err) { if (box) box.innerHTML = '<div class="notice' + (err ? ' err' : '') + '">' + t + '</div>'; }
+    var items = cartItems();
+    if (!items.length) { say('السلة فاضية.', true); return; }
+    if (items.some(function (i) { return i.soldout; })) { say('فيه صنف غير متوفر في السلة — شيله الأول عشان تكمل.', true); return; }
+    if (!ui.pickDate) {
+      var hint = document.getElementById('pickHint');
+      if (hint) { hint.textContent = 'اختار يوم الاستلام الأول قبل ما تبعت الطلب'; hint.classList.add('err'); hint.scrollIntoView({ block: 'center' }); }
+      return;
+    }
+    var lines = ['طلب من مطبخ توتا 🧁'];
+    items.forEach(function (it, i) {
+      lines.push((i + 1) + ') ' + it.p.name + (it.label ? ' — ' + it.label : '') +
+        ' × ' + it.qty + ' = ' + money(it.unit * it.qty));
+    });
+    lines.push('الإجمالي: ' + money(cartTotal(items)));
+    lines.push('يوم الاستلام: ' + fmtPick(ui.pickDate));
+    lines.push('لينك المتجر: ' + (cfg.SITE_URL || location.origin + location.pathname));
+    say('بنفتح واتساب…');
+    openWhatsApp(lines.join('\n'));
+  }
   function orderOnWhatsApp(p) {
     if (stockOf(p) === 0) return;
     if (!ui.pickDate) {
