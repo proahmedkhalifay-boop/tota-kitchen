@@ -267,7 +267,7 @@
     h += D.categories.length ? '<div style="margin-top:10px">' + D.categories.map(function (c, i) {
       var n = D.products.filter(function (p) { return p.category_id === c.id; }).length;
       return '<div class="list-item"><div style="width:44px;height:44px;border-radius:12px;background:#FDEAF3;display:grid;place-items:center;font-size:22px">' + esc(c.icon || '🍰') + '</div>' +
-        '<div class="li-main"><div class="li-name">' + esc(c.name) + '</div><div class="li-sub">' + n + ' صنف · ' + (c.is_active ? 'ظاهر' : 'مخفي') + '</div></div>' +
+        '<div class="li-main"><div class="li-name">' + esc(c.name) + '</div><div class="li-sub">' + n + ' صنف · ' + (c.is_active ? 'ظاهر' : 'مخفي') + (c.is_special ? ' · قسم مميز' : '') + '</div></div>' +
         '<div class="li-actions">' +
         '<button class="btn-sm" data-act="move" data-kind="categories" data-id="' + c.id + '" data-dir="-1" ' + (i === 0 ? 'disabled' : '') + '>▲</button>' +
         '<button class="btn-sm" data-act="move" data-kind="categories" data-id="' + c.id + '" data-dir="1" ' + (i === D.categories.length - 1 ? 'disabled' : '') + '>▼</button>' +
@@ -284,7 +284,8 @@
       '<button class="btn-sm" data-act="cancel">← رجوع</button></div>' +
       '<div class="grid2"><div class="field"><label>اسم القسم *</label><input name="name" value="' + esc(c.name || '') + '" placeholder="تورت وجاتوهات"></div>' +
       '<div class="field"><label>الإيموجي / الأيقونة</label><input name="icon" value="' + esc(c.icon || '🍰') + '" maxlength="4" placeholder="🍰"></div></div>' +
-      '<label class="switch" style="margin-bottom:14px"><input type="checkbox" name="is_active" ' + (c.id ? (c.is_active ? 'checked' : '') : 'checked') + '> ظاهر للعميل</label>' +
+      '<label class="switch" style="margin-bottom:8px"><input type="checkbox" name="is_active" ' + (c.id ? (c.is_active ? 'checked' : '') : 'checked') + '> ظاهر للعميل</label>' +
+      '<label class="switch" style="margin-bottom:14px"><input type="checkbox" name="is_special" ' + (c.is_special ? 'checked' : '') + '> قسم مميز (يظهر في «بوكسات ومناسبات» في الرئيسية)</label>' +
       '<div class="row"><button class="btn btn-primary" data-act="save-category" style="max-width:240px">حفظ القسم</button></div></div>';
   }
 
@@ -295,6 +296,7 @@
       name: box.querySelector('[name="name"]').value.trim(),
       icon: box.querySelector('[name="icon"]').value.trim() || '🍰',
       is_active: box.querySelector('[name="is_active"]').checked,
+      is_special: !!(box.querySelector('[name="is_special"]') || {}).checked,
       sort_order: c.sort_order != null ? c.sort_order : D.categories.length
     };
     if (!payload.name) { showToast('اكتب اسم القسم', true); return; }

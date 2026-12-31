@@ -11,6 +11,7 @@ create table if not exists public.categories (
   icon text default '🍰',
   sort_order int not null default 0,
   is_active boolean not null default true,
+  is_special boolean not null default false,
   created_at timestamptz not null default now()
 );
 

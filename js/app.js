@@ -274,6 +274,20 @@
       : emptyBox('🧁', 'الأقسام هتظهر هنا أول ما تتضاف من لوحة التحكم.');
     h += '</section>';
 
+    var special = shownCats.filter(function (c) { return c.is_special; });
+    if (special.length) {
+      h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>بوكسات ومناسبات</h2>' +
+        '<a class="link-more" href="#/categories">شوف الكل</a></div><div class="special-grid">' +
+        special.map(function (c) {
+          var items = state.products.filter(function (p) { return p.category_id === c.id; });
+          return '<a class="special-card" href="#/category/' + c.id + '">' +
+            (items.length ? '<img loading="lazy" src="' + esc(imgOf(items[0])) + '" alt="' + esc(c.name) + '">'
+              : '<div class="special-ph">' + esc(c.icon || '🎁') + '</div>') +
+            '<div class="special-body"><div class="special-name">' + esc(c.icon ? c.icon + ' ' : '') + esc(c.name) + '</div>' +
+            '<div class="special-count">' + items.length + ' صنف</div></div></a>';
+        }).join('') + '</div></section>';
+    }
+
     h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>' + (featured.length ? 'أصناف مميزة' : 'أصنافنا') + '</h2>' +
       '<a class="link-more" href="#/categories">كل الأصناف</a></div>';
     h += shown.length ? '<div class="grid">' + shown.slice(0, 8).map(productCard).join('') + '</div>' : emptyBox('🍰', 'لسه مفيش أصناف. أول ما تضيفها من لوحة التحكم هتظهر هنا.');
