@@ -3,6 +3,11 @@
   'use strict';
   var cfg = window.TOTA_CONFIG || {};
   var app = document.getElementById('app');
+  /* لو مكتبة قاعدة البيانات مش متحمّلة (شبكة بطيئة أو حجب) بنطلع رسالة عربية بدل شاشة معلّقة */
+  if (!window.supabase || !window.supabase.createClient) {
+    if (window.__totaBootFail) window.__totaBootFail('مكتبة قاعدة البيانات مش متحمّلة. اتأكد من النت وجرب تاني.');
+    return;
+  }
   var sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
   var state = { categories: [], products: [], works: [], recipes: [], top: [], settings: {}, guests: [], reviews: [], ready: false, error: null, search: '' };
   var ui = { gal: 0, size: 0, qty: 1, servings: 0, code: '', codePercent: 0, codeMsg: '', pickDate: '' };
@@ -106,8 +111,10 @@
   }
 
   /* ---------- data ---------- */
+  /* تحميل البيانات — بمهلة: لو الشبكة علّقت بنفكّ الشاشة بعد ١٥ ثانية بدل ما نستنى للأبد */
+  var LOAD_TIMEOUT = 15000;
   function loadAll() {
-    return Promise.all([
+    var q = Promise.all([
       sb.from('categories').select('*').eq('is_active', true).order('sort_order', { ascending: true }),
       sb.from('products').select('*').eq('is_active', true).order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
       sb.from('works').select('*').eq('is_active', true).order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
@@ -129,11 +136,25 @@
       ((res[5] && res[5].data) || []).forEach(function (row) { state.settings[row.key] = row.value; });
       state.guests = (res[6] && res[6].data) || [];
       state.reviews = (res[7] && res[7].data) || [];
+      state.error = null;
       state.ready = true;
     }).catch(function (e) {
-      state.error = e && (e.message || e.hint) ? (e.message || e.hint) : 'تعذر تحميل البيانات';
+      /* رسالة عربية للعميل، والتفاصيل التقنية في الكونسول بس */
+      try { console.warn('[tota] load failed:', e && (e.message || e.hint) || e); } catch (_) {}
+      state.error = 'مش عارفين نحمّل المنيو دلوقتي. اتأكد من اتصال النت وجرب تاني.';
       state.ready = true;
     });
+    var guard = new Promise(function (resolve) {
+      setTimeout(function () {
+        if (!state.ready) {
+          state.error = 'التحميل خد وقت طويل — اتأكد من النت وجرب تاني';
+          state.ready = true;
+          render();
+        }
+        resolve();
+      }, LOAD_TIMEOUT);
+    });
+    return Promise.race([q, guard]);
   }
 
   /* ---------- السلة ---------- */
@@ -929,6 +950,17 @@
   }
   function workDetailHref(id) { return '#/showcase/w/' + encodeURIComponent(String(id)); }
 
+  /* شاشة الخطأ: بدل ما الصفحة تفضل معلّقة، بنقول إيه اللي حصل وندي زرار «حاول تاني» */
+  function viewError() {
+    return '<div class="err-wrap">' +
+      '<img src="assets/logo.png" alt="مطبخ توتا" class="boot-logo">' +
+      '<h2 class="err-title">المنيو مش راضي يفتح</h2>' +
+      '<p class="err-msg">' + esc(state.error || 'حصلت مشكلة في التحميل') + '</p>' +
+      '<button type="button" class="btn-primary err-retry" id="errRetry">حاول تاني</button>' +
+      '<a class="err-wa" href="https://wa.me/' + esc(cfg.WHATSAPP || '') + '">أو اطلب على واتساب</a>' +
+      '</div>';
+  }
+
   function render() {
     var r = currentRoute();
     var html = '';
@@ -940,7 +972,8 @@
         '<div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div>' +
         '</div>' +
         '<div class="skel-note">بنجهز المنيو…</div></div>';
-    } else if (r.path === 'category') html = viewCategory(r.id);
+    } else if (state.error && !state.products.length) html = viewError();
+    else if (r.path === 'category') html = viewCategory(r.id);
     else if (r.path === 'product') html = viewProduct(r.id);
     else if (r.path === 'categories') html = viewCategories();
     else if (r.path === 'recipes') html = viewRecipes();
@@ -969,6 +1002,15 @@
     if (r.path === 'showcase' && r.id === 'w') document.title = 'شغل في معرض مطبخ توتا | مطبخ توتا';
     bind(r);
     if (r.path === 'custom') bindCustom();
+    if (state.ready && state.error && !state.products.length) {
+      var rb = document.getElementById('errRetry');
+      if (rb) rb.addEventListener('click', function () {
+        rb.disabled = true; rb.textContent = 'بنحاول تاني…';
+        state.error = null; state.ready = false;
+        render();
+        loadAll().then(function () { render(); });
+      });
+    }
   }
 
   /* long-press on the store logo opens the admin login (same tab) */
@@ -1909,7 +1951,7 @@
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function () {});
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () {});
     });
   }
 
@@ -1942,11 +1984,17 @@
       .subscribe();
   } catch (e) {}
 
-  logVisit();
-  render();
-  loadAll().then(function () {
-    var r = currentRoute();
-    if (r.path === 'recipe') ui.servings = (state.recipes.filter(function (x) { return x.id === r.id; })[0] || {}).base_servings || 4;
+  /* التشغيل: أي خطأ هنا بيطلع شاشة عربية بدل ما الشاشة تفضل على «لحظة واحدة…» */
+  try {
     render();
-  });
+    if (window.__totaBootOk) window.__totaBootOk();
+    try { logVisit(); } catch (e) {}
+    loadAll().then(function () {
+      var r = currentRoute();
+      if (r.path === 'recipe') ui.servings = (state.recipes.filter(function (x) { return x.id === r.id; })[0] || {}).base_servings || 4;
+      render();
+    });
+  } catch (e) {
+    if (window.__totaBootFail) window.__totaBootFail('حصلت مشكلة في تشغيل الصفحة. جرب تحدّثها.');
+  }
 })();
