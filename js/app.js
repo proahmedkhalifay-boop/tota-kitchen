@@ -386,25 +386,35 @@
   function scFeature(g) {
     var imgs = (g.images && g.images.length) ? g.images : [ph(g.name)];
     var ph2 = guestWa(g);
-    return '<article class="sc-item"><div class="sc-item-media">' +
+    return '<article class="sc-item"><a class="sc-item-media" href="' + workDetailHref(g.id) + '">' +
       imgs.slice(0, 3).map(function (src) {
         return '<img loading="lazy" src="' + esc(src) + '" alt="' + esc(g.name) + '">';
       }).join('') +
-      '</div><div class="sc-item-body"><div class="sc-item-name">' + esc(g.name) +
-      (g.created_at ? '<span class="sc-item-date">' + esc(fmtDate(g.created_at)) + '</span>' : '') + '</div>' +
+      '</a><div class="sc-item-body"><a class="sc-item-name" href="' + workDetailHref(g.id) + '">' + esc(g.name) +
+      (g.created_at ? '<span class="sc-item-date">' + esc(fmtDate(g.created_at)) + '</span>' : '') + '</a>' +
       (g.caption ? '<div class="sc-item-cap">' + esc(g.caption) + '</div>' : '') +
+      '<div class="sc-item-actions">' +
+      '<a class="sc-item-more" href="' + workDetailHref(g.id) + '">شوف التفاصيل ←</a>' +
       (ph2 ? '<a class="sc-item-cta" href="https://wa.me/' + ph2 + '?text=' + encodeURIComponent('شفت شغلك في معرض مطبخ توتا وعايز أطلب') + '" target="_blank" rel="noopener">كلم صاحب الشغل على واتساب 💬</a>' : '') +
-      '</div></article>';
+      '</div></div></article>';
   }
   function scTile(g) {
     var img = (g.images && g.images[0]) || ph(g.name);
-    return '<article class="sc-tile"><img loading="lazy" src="' + esc(img) + '" alt="' + esc(g.name) + '">' +
+    var extra = (g.images && g.images.length > 1) ? '<span class="sc-tile-more">+' + (g.images.length - 1) + ' صور</span>' : '';
+    return '<a class="sc-tile" href="' + workDetailHref(g.id) + '"><div class="sc-tile-media">' +
+      '<img loading="lazy" src="' + esc(img) + '" alt="' + esc(g.name) + '">' + extra + '</div>' +
       '<div class="sc-tile-body"><div class="sc-tile-name">' + esc(g.name) + '</div>' +
-      (g.caption ? '<div class="sc-tile-cap">' + esc(g.caption) + '</div>' : '') + '</div></article>';
+      (g.caption ? '<div class="sc-tile-cap">' + esc(g.caption) + '</div>' : '') + '</div></a>';
   }
-  function viewShowcase() {
+  function demoBar() {
+    return '<div class="sc-demo-bar"><span class="sc-demo-tag">عرض تجريبي</span>' +
+      '<span class="sc-demo-txt">الأعمال اللي تحت وهمية للعرض بس — مش حقيقية ومش محفوظة في الموقع، والزوار مش بيشوفوها.</span>' +
+      '<a class="sc-demo-link" href="#/showcase">المعرض الحقيقي</a></div>';
+  }
+  function viewShowcase(demo) {
     var h = scHeader();
-    var all = state.guests;
+    if (demo) h += demoBar();
+    var all = workSource(demo);
     var latest = all.slice(0, 3);
     h += '<section class="sc-hero"><div class="sc-kicker">مساحة الضيوف</div>' +
       '<h1>شغل ناس زيك…<br>اعرضه هنا وخلي الكل يشوفه</h1>' +
@@ -433,7 +443,38 @@
       '<div class="field"><label>وصف قصير لشغلك</label><textarea name="caption" rows="3" maxlength="300" placeholder="بتعملي إيه؟ وحاجات تانية تحبي تقوليها"></textarea></div>' +
       '<div class="field"><label>صور شغلك (١ لـ ٣ صور)</label><input type="file" name="images" accept="image/*" multiple></div>' +
       '<button class="sc-submit" type="submit">ابعت شغلك للمراجعة</button><div id="gwMsg"></div>' +
-      '<div class="sc-note">بنراجع كل طلب قبل النشر. اكتب اسمك ورقم واتساب صح عشان الناس تعرف تكلمك.</div></form></section>';
+      '<div class="sc-note">' + (demo
+        ? 'ده عرض تجريبي — الفورم هنا للشكل بس ومش بيبعت حاجة.'
+        : 'بنراجع كل طلب قبل النشر. اكتب اسمك ورقم واتساب صح عشان الناس تعرف تكلمك.') + '</div></form></section>';
+    return h;
+  }
+
+  function viewWorkDetail(id) {
+    var demo = String(id).indexOf('demo-') === 0;
+    var all = workSource(demo);
+    var g = all.filter(function (x) { return String(x.id) === String(id); })[0];
+    var h = scHeader();
+    if (demo) h += demoBar();
+    h += '<a class="sc-detail-back" href="' + (demo ? '#/showcase/demo' : '#/showcase') + '">→ رجوع للمعرض</a>';
+    if (!g) {
+      h += '<section class="sc-section"><div class="sc-empty"><span class="big">🔍</span>' +
+        'مش لاقيين العمل ده. يمكن صاحبه شاله أو لسه محتاج موافقة.</div></section>';
+      return h;
+    }
+    var imgs = (g.images && g.images.length) ? g.images : [ph(g.name)];
+    var ph2 = guestWa(g);
+    h += '<article class="sc-detail">' +
+      '<div class="sc-detail-hero"><img src="' + esc(imgs[0]) + '" alt="' + esc(g.name) + '"></div>' +
+      (imgs.length > 1 ? '<div class="sc-detail-more">' + imgs.slice(1).map(function (src) {
+        return '<img loading="lazy" src="' + esc(src) + '" alt="' + esc(g.name) + '">';
+      }).join('') + '</div>' : '') +
+      '<div class="sc-detail-body">' +
+      '<div class="sc-detail-name">' + esc(g.name) +
+      (g.created_at ? '<span class="sc-item-date">' + esc(fmtDate(g.created_at)) + '</span>' : '') + '</div>' +
+      (g.caption ? '<p class="sc-detail-cap">' + esc(g.caption) + '</p>' : '') +
+      (ph2 ? '<a class="sc-detail-cta" href="https://wa.me/' + ph2 + '?text=' + encodeURIComponent('شفت شغلك في معرض مطبخ توتا وعايز أطلب') + '" target="_blank" rel="noopener">كلم صاحب الشغل على واتساب 💬</a>' : '') +
+      '<div class="sc-detail-note">العمل ده اتراجع واتنشر في مساحة الضيوف. الحجز والدفع بينك وبين صاحب الشغل.</div>' +
+      '</div></article>';
     return h;
   }
 
@@ -453,8 +494,20 @@
   function currentRoute() {
     var raw = (location.hash || '#/home').replace(/^#\/?/, '');
     var parts = raw.split('/');
-    return { path: parts[0] || 'home', id: parts[1] || '' };
+    var path = parts[0] || 'home';
+    var id = parts[1] || '';
+    var sub = parts[2] || '';
+    /* العرض التجريبي بيشتغل على المسار #/showcase/demo أو ?demo=1#/showcase */
+    if (path === 'showcase' && /[?&]demo=1/.test(location.search)) id = 'demo';
+    return { path: path, id: id, sub: sub };
   }
+  function isDemoRoute(r) { return r.path === 'showcase' && r.id === 'demo'; }
+  /* مصدر الأعمال: بيانات العرض التجريبي أو الأعمال الحقيقية المنشورة */
+  function workSource(demo) {
+    if (demo) return (window.TOTA_DEMO && window.TOTA_DEMO.works) || [];
+    return state.guests || [];
+  }
+  function workDetailHref(id) { return '#/showcase/w/' + encodeURIComponent(String(id)); }
 
   function render() {
     var r = currentRoute();
@@ -468,7 +521,7 @@
     else if (r.path === 'recipe') html = viewRecipe(r.id);
     else if (r.path === 'works') html = viewWorks();
     else if (r.path === 'about') html = viewAbout();
-    else if (r.path === 'showcase') html = viewShowcase();
+    else if (r.path === 'showcase') html = (r.id === 'w') ? viewWorkDetail(r.sub) : viewShowcase(r.id === 'demo');
     else html = viewHome();
 
     app.innerHTML = html;
@@ -478,6 +531,7 @@
       a.classList.toggle('on', a.getAttribute('data-nav') === nav);
     });
     document.title = ({ home: 'مطبخ توتا | حلويات بيتي ووصفات مصرية', recipes: 'وصفات مصرية | مطبخ توتا', works: 'آخر أعمالي | مطبخ توتا', categories: 'الأصناف | مطبخ توتا', showcase: 'اعرض شغلك | مطبخ توتا' })[r.path] || 'مطبخ توتا';
+    if (r.path === 'showcase' && r.id === 'w') document.title = 'شغل في معرض مطبخ توتا | مطبخ توتا';
     bind(r);
   }
 
@@ -565,6 +619,7 @@
       if (gw) gw.addEventListener('submit', function (e) {
         e.preventDefault();
         var msg = document.getElementById('gwMsg');
+        if (isDemoRoute(r)) { msg.innerHTML = '<div class="notice">ده عرض تجريبي — الفورم هنا للشكل بس ومش بيبعت حاجة.</div>'; return; }
         var name = (gw.name.value || '').trim();
         if (name.length < 2) { msg.innerHTML = '<div class="notice err">اكتب اسمك.</div>'; return; }
         var files = Array.prototype.slice.call(gw.images.files || []).slice(0, 3);
