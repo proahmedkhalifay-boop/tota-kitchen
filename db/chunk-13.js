@@ -1,0 +1,4 @@
+const sql = "-- تنضيف بيانات الاختبار قبل التسليم\ndelete from public.search_logs;\ndelete from public.product_views;\ndelete from public.site_visits;\ndelete from public.discount_codes where code = 'TOTA10';\ndelete from public.guest_works where name = 'أم يوسف';\nselect (select count(*) from public.search_logs) as searches,\n       (select count(*) from public.product_views) as views,\n       (select count(*) from public.site_visits) as visits,\n       (select count(*) from public.discount_codes) as codes,\n       (select count(*) from public.guest_works) as guests,\n       (select count(*) from public.reviews) as reviews,\n       (select count(*) from public.products) as products;\n";
+const m = window.monaco.editor.getModels()[0];
+m.setValue(sql);
+return m.getValue().length;

@@ -482,6 +482,11 @@
       '<div class="field"><label>التوصيل والمناطق</label><input name="about_delivery" value="' + esc(D.settings.about_delivery || '') + '"></div>' +
       '<div class="field"><label>رقم واتساب الصفحة</label><input name="about_phone" value="' + esc(D.settings.about_phone || '') + '" dir="ltr"></div>' +
       '<button class="btn btn-primary" data-act="save-about" style="max-width:220px">حفظ الصفحة</button></div>' +
+      '<div class="panel"><h2>تغيير كلمة السر</h2>' +
+      '<div class="grid3"><div class="field"><label>كلمة السر الجديدة</label><input type="password" id="pwNew" autocomplete="new-password"></div>' +
+      '<div class="field"><label>تأكيد كلمة السر</label><input type="password" id="pwNew2" autocomplete="new-password"></div>' +
+      '<div class="field" style="display:flex;align-items:flex-end"><button class="btn-sm primary" data-act="change-pw" style="width:100%;padding:12px">حفظ كلمة السر</button></div></div>' +
+      '<div class="hint">لو نسيت كلمة السر، تواصل مع الدعم لإعادة تعيينها.</div></div>' +
       '<div class="panel"><h2>أكواد الخصم</h2>' +
       '<div class="row" style="align-items:flex-end"><div class="field grow" style="margin:0"><label>الكود</label><input id="codeNew" placeholder="TOTA10" style="text-transform:uppercase"></div>' +
       '<div class="field" style="margin:0;max-width:110px"><label>النسبة %</label><input id="codePct" type="number" min="1" max="90" value="10"></div>' +
@@ -576,6 +581,19 @@
         if (res.error) { showToast('مشكلة: ' + res.error.message, true); return; }
         showToast('تم حفظ صفحة «عن توتا» ✓');
         loadAll().then(render);
+      });
+      return;
+    }
+    if (act === 'change-pw') {
+      var p1 = (document.getElementById('pwNew').value || '');
+      var p2 = (document.getElementById('pwNew2').value || '');
+      if (p1.length < 8) { showToast('كلمة السر لازم ٨ حروف على الأقل', true); return; }
+      if (p1 !== p2) { showToast('كلمتين السر مش زي بعض', true); return; }
+      sb.auth.updateUser({ password: p1 }).then(function (res) {
+        if (res.error) { showToast('مشكلة: ' + (res.error.message || ''), true); return; }
+        document.getElementById('pwNew').value = '';
+        document.getElementById('pwNew2').value = '';
+        showToast('تم تغيير كلمة السر ✓');
       });
       return;
     }
