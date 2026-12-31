@@ -606,8 +606,9 @@
           sel = null; paint();
           return;
         }
-        var box = selInBase();
-        if (!box) { showToast('اسحب الأول على المكان اللي عايزه', true); return; }
+        if (a === 'use' || a === 'cancel') { /* مش محتاجين تحديد */ }
+        var box = (a === 'pixel' || a === 'crop') ? selInBase() : null;
+        if ((a === 'pixel' || a === 'crop') && !box) { showToast('اسحب الأول على المكان اللي عايزه', true); return; }
         if (a === 'pixel') {
           var tmp = document.createElement('canvas');
           var bs = 14;
