@@ -422,6 +422,7 @@
     } else {
       if (st !== null && st <= 3) h += '<div class="stock-low">آخر ' + st + ' قطع متاحة</div>';
       h += '<a class="btn btn-wa" id="orderBtn" href="' + esc(orderHrefFor(p)) + '">اطلب على واتساب</a>' +
+        '<div class="trust-line">✅ مفيش دفع أونلاين — بتتكلم معانا على واتساب ونتفق على كل التفاصيل قبل ما نبدأ</div>' +
         '<button class="btn btn-ghost" id="addCartBtn" style="margin-top:10px">أضف للسلة 🛒</button>' +
         '<div id="addCartMsg" class="add-cart-msg" role="status" aria-live="polite"></div>';
     }
