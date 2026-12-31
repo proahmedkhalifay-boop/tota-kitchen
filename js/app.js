@@ -498,7 +498,7 @@
     var id = parts[1] || '';
     var sub = parts[2] || '';
     /* العرض التجريبي بيشتغل على المسار #/showcase/demo أو ?demo=1#/showcase */
-    if (path === 'showcase' && /[?&]demo=1/.test(location.search)) id = 'demo';
+    if (path === 'showcase' && (id === '' || id === 'demo') && /[?&]demo=1/.test(location.search)) id = 'demo';
     return { path: path, id: id, sub: sub };
   }
   function isDemoRoute(r) { return r.path === 'showcase' && r.id === 'demo'; }
