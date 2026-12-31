@@ -467,6 +467,9 @@ a.sc-tile{display:block;text-decoration:none;color:inherit}
 .cart-total{display:flex;align-items:center;justify-content:space-between;background:#FDEAF3;
   border-radius:14px;padding:13px 15px;margin-top:12px;font-size:14px;font-weight:800;color:#3D0A20}
 .cart-total b{font-size:18px;color:#8B0F3D}
+.cart-code{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border:1px dashed #E9B9CE;border-radius:12px;background:#FFF7FB;font-size:13.5px;color:#8B0F3D}
+.cart-code b{font-family:inherit}
+.cart-code .cart-rm{margin-inline-start:auto;border:0;background:none;color:#B5164E;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer;text-decoration:underline}
 .add-cart-msg .notice{margin-top:10px}
 
 /* بوكسات ومناسبات */

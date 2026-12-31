@@ -129,6 +129,14 @@
 
   /* ---------- السلة ---------- */
   var CART_KEY = 'tota_cart';
+  var CODE_KEY = 'tota_cart_code';
+  var cartCode = (function () {
+    try { var v = JSON.parse(localStorage.getItem(CODE_KEY) || 'null'); return (v && v.code && Number(v.percent) > 0) ? v : null; } catch (e) { return null; }
+  })();
+  function saveCartCode(c) {
+    cartCode = (c && c.code && Number(c.percent) > 0) ? { code: c.code, percent: Number(c.percent) } : null;
+    try { if (cartCode) localStorage.setItem(CODE_KEY, JSON.stringify(cartCode)); else localStorage.removeItem(CODE_KEY); } catch (e) {}
+  }
   var cart = (function () {
     try { var v = JSON.parse(localStorage.getItem(CART_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
   })();
@@ -143,7 +151,9 @@
     var sizes = sizesOf(p);
     var base = sizes.length ? Number(sizes[Math.min(Number(sizeIdx) || 0, sizes.length - 1)].price) || 0 : Number(p.price) || 0;
     var d = discountOf(p);
-    return d ? Math.round(base * (100 - d.pct)) / 100 : base;
+    var unit = d ? Math.round(base * (100 - d.pct)) / 100 : base;
+    if (cartCode) unit = Math.round(unit * (100 - cartCode.percent)) / 100;
+    return unit;
   }
   function cartSizeLabel(p, sizeIdx) {
     var sizes = sizesOf(p);
@@ -637,6 +647,10 @@
         '<button class="cart-rm" data-crm="' + it.idx + '">حذف</button></div></div>' +
         '<div class="cart-line">' + money(it.unit * it.qty) + '</div></div>';
     }).join('') + '</div>';
+    if (cartCode) {
+      h += '<div class="cart-code">🎟️ كود <b dir="ltr">' + esc(cartCode.code) + '</b> — خصم ' + cartCode.percent + '%' +
+        ' <button class="cart-rm" id="cartCodeRm">شيل الكود</button></div>';
+    }
     h += '<div class="cart-total"><span>الإجمالي</span><b>' + money(cartTotal(items)) + '</b></div>';
     h += cartDateBlock();
     h += '<button class="btn btn-wa" id="cartSend" style="margin-top:14px">ابعت الطلب على واتساب</button>';
@@ -867,6 +881,8 @@
       });
       var sendBtn = document.getElementById('cartSend');
       if (sendBtn) sendBtn.addEventListener('click', sendCart);
+      var codeRm = document.getElementById('cartCodeRm');
+      if (codeRm) codeRm.addEventListener('click', function () { saveCartCode(null); render(); });
       return;
     }
     if (r.path !== 'product') return;
@@ -912,8 +928,12 @@
       sb.rpc('check_code', { p_code: v }).then(function (res) {
         var row = (res.data && res.data[0]) || null;
         if (res.error || !row) { msg.textContent = 'مش عارفين نتأكد من الكود دلوقتي'; return; }
-        if (!row.ok) { ui.codePercent = 0; ui.code = ''; msg.textContent = '❌ ' + (row.reason || 'الكود مش شغال'); return; }
+        if (!row.ok) {
+          msg.textContent = '❌ ' + (row.reason || 'الكود مش شغال') + (ui.codePercent ? ' — كود ' + ui.code + ' لسه شغال' : '');
+          return;
+        }
         ui.code = row.code; ui.codePercent = row.percent;
+        saveCartCode({ code: row.code, percent: row.percent });
         refreshProduct(p);
         msg.textContent = '✅ كود ' + row.code + ' — خصم إضافي ' + row.percent + '%';
       });
@@ -1179,10 +1199,12 @@
       lines.push((i + 1) + ') ' + it.p.name + (it.label ? ' — ' + it.label : '') +
         ' × ' + it.qty + ' = ' + money(it.unit * it.qty));
     });
+    if (cartCode) lines.push('كود خصم: ' + cartCode.code + ' (خصم ' + cartCode.percent + '%)');
     lines.push('الإجمالي: ' + money(cartTotal(items)));
     lines.push('يوم الاستلام: ' + fmtPick(ui.pickDate));
     lines.push('لينك المتجر: ' + (cfg.SITE_URL || location.origin + location.pathname));
     say('بنفتح واتساب…');
+    if (cartCode) sb.rpc('use_code', { p_code: cartCode.code }).then(function () {}, function () {});
     openWhatsApp(lines.join('\n'));
   }
   function orderOnWhatsApp(p) {
