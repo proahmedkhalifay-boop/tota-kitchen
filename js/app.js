@@ -29,6 +29,9 @@
     catch (e) { return iso; }
   }
   var fmtDate = TotaShared.fmtDate;
+  var DEFAULT_TRUST = 'مفيش دفع أونلاين — بتتكلم معانا على واتساب ونتفق على كل التفاصيل قبل ما نبدأ';
+  var DEFAULT_PWA = 'ثبّت مطبخ توتا على شاشتك واطلب في ثانية';
+  function setOn(key) { var v = state.settings[key]; return v == null || v === '' ? true : String(v) !== '0'; }
   function waNum() { return String(cfg.WHATSAPP || '201142307953').replace(/\D/g, ''); }
   function absUrl(u) {
     if (!u) return '';
@@ -261,6 +264,9 @@
     h += '<div class="hero"><h1>حلويات معمولة بإيد بيتي…<br>وطعم يفتح النفس</h1>' +
       '<p>تورت وجاتوهات وكاب كيك وحلويات شرقية وغربية — اطلب على واتساب والطلب يوصلك زي ما تحب.</p>' +
       '<div class="hero-tags"><span>🍰 طازة كل يوم</span><span>🧁 كاب كيك</span><span>🎁 بوكسات مناسبات</span></div></div>';
+    if (setOn('coupon_on') && String(state.settings.coupon_banner_text || '').trim()) {
+      h += '<div class="coupon-strip">' + esc(String(state.settings.coupon_banner_text).trim()) + '</div>';
+    }
 
     h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>الأقسام</h2>' +
       '<a class="link-more" href="#/categories">شوف الكل</a></div>';
@@ -422,7 +428,7 @@
     } else {
       if (st !== null && st <= 3) h += '<div class="stock-low">آخر ' + st + ' قطع متاحة</div>';
       h += '<a class="btn btn-wa" id="orderBtn" href="' + esc(orderHrefFor(p)) + '">اطلب على واتساب</a>' +
-        '<div class="trust-line">✅ مفيش دفع أونلاين — بتتكلم معانا على واتساب ونتفق على كل التفاصيل قبل ما نبدأ</div>' +
+        trustLineHTML() +
         '<button class="btn btn-ghost" id="addCartBtn" style="margin-top:10px">أضف للسلة 🛒</button>' +
         '<div id="addCartMsg" class="add-cart-msg" role="status" aria-live="polite"></div>';
     }
@@ -1166,6 +1172,14 @@
       if (isPhone()) a.removeAttribute('target');
       else { a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener'); }
     });
+  }
+  function trustLineHTML() {
+    if (!setOn('trust_line_on')) return '';
+    var txt = String(state.settings.trust_line_text || DEFAULT_TRUST);
+    return txt.split('\n').map(function (line) {
+      line = line.trim();
+      return line ? '<div class="trust-line">✅ ' + esc(line) + '</div>' : '';
+    }).join('');
   }
   function refreshSendLinks() {
     tuneWaTargets();

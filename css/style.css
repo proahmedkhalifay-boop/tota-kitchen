@@ -434,6 +434,7 @@ a.sc-tile{display:block;text-decoration:none;color:inherit}
 /* يوم الاستلام */
 .date-input{width:100%;border:1px solid #F3DEE8;border-radius:12px;padding:11px 12px;font-family:inherit;font-size:14px;background:#fff;color:#3D0A20}
 .date-input:focus{outline:none;border-color:#B5164E;box-shadow:0 0 0 3px rgba(181,22,78,.12)}
+.coupon-strip{margin:12px 0 4px;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,#FFF1F7,#FFE3EF);border:1px dashed #E9B9CE;color:#8B0F3D;font-size:13.5px;font-weight:800;text-align:center;line-height:1.7}
 .trust-line{display:flex;align-items:flex-start;gap:6px;margin-top:9px;font-size:12px;line-height:1.7;color:#8C6A79}
 .trust-line b{color:#8B0F3D}
 .date-wrap{position:relative;display:block}

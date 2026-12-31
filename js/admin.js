@@ -27,6 +27,9 @@
   var root = document.getElementById('admin');
   var S = { session: null, ready: false, tab: 'products', editing: null, busy: false, toast: null };
   var D = { categories: [], products: [], recipes: [], works: [], reviews: [], guests: [], settings: {}, codes: [], visits: [], views: [], searches: [] };
+  var DEFAULT_TRUST = 'مفيش دفع أونلاين — بتتكلم معانا على واتساب ونتفق على كل التفاصيل قبل ما نبدأ';
+  var DEFAULT_PWA = 'ثبّت مطبخ توتا على شاشتك واطلب في ثانية';
+  function on(key) { var v = D.settings[key]; return v == null || v === '' ? true : String(v) !== '0'; }
 
   var esc = TotaShared.esc;
   var money = TotaShared.money;
@@ -511,6 +514,19 @@
       '<div class="field"><label>التوصيل والمناطق</label><input name="about_delivery" value="' + esc(D.settings.about_delivery || '') + '"></div>' +
       '<div class="field"><label>رقم واتساب الصفحة</label><input name="about_phone" value="' + esc(D.settings.about_phone || '') + '" dir="ltr"></div>' +
       '<button class="btn btn-primary" data-act="save-about" style="max-width:220px">حفظ الصفحة</button></div>' +
+      '<div class="panel"><h2>إعدادات المتجر</h2>' +
+      '<div class="hint" style="margin-bottom:10px">أي حاجة هنا بتتحفظ وتظهر للعميل فورًا من غير أي رفع ملفات.</div>' +
+      '<label class="switch" style="margin-bottom:8px"><input type="checkbox" id="trustOn" ' + (on('trust_line_on') ? 'checked' : '') + '> سطر الثقة تحت زرار الطلب</label>' +
+      '<div class="field"><label>نص سطر الثقة (كل سطر لوحده)</label><textarea id="trustText" rows="2">' + esc(D.settings.trust_line_text || DEFAULT_TRUST) + '</textarea></div>' +
+      '<label class="switch" style="margin:14px 0 8px"><input type="checkbox" id="couponOn" ' + (on('coupon_on') ? 'checked' : '') + '> بانر الكوبون في الرئيسية</label>' +
+      '<div class="field"><label>نص البانر</label><input id="couponText" value="' + esc(D.settings.coupon_banner_text || '') + '" placeholder="🎁 كوبون أول طلب: TOTA10 — خصم ١٠٪"></div>' +
+      '<label class="switch" style="margin:14px 0 8px"><input type="checkbox" id="homeRevOn" ' + (on('home_reviews_on') ? 'checked' : '') + '> قسم آراء العملاء في الرئيسية</label>' +
+      '<div class="hint">يظهر تلقائيًا أول ما يبقى فيه تقييمين موافق عليهم على الأقل. تختار أنهي تقييمات تظهر من تاب «التقييمات».</div>' +
+      '<label class="switch" style="margin:14px 0 8px"><input type="checkbox" id="calcOn" ' + (on('calc_on') ? 'checked' : '') + '> حاسبة الكمية للمناسبات</label>' +
+      '<div class="field" style="max-width:260px"><label>حصة الفرد (بالجرام)</label><input id="calcGrams" type="number" min="50" max="500" step="10" value="' + esc(Number(D.settings.grams_per_person) || 150) + '"><div class="hint">١٥٠ جرام للفرد = حوالي ٦ أفراد لكل كيلو.</div></div>' +
+      '<label class="switch" style="margin:14px 0 8px"><input type="checkbox" id="pwaOn" ' + (on('pwa_on') ? 'checked' : '') + '> بانر «ثبّت المتجر كتطبيق»</label>' +
+      '<div class="field"><label>نص البانر</label><input id="pwaText" value="' + esc(D.settings.pwa_text || DEFAULT_PWA) + '"></div>' +
+      '<button class="btn btn-primary" data-act="save-shop" style="max-width:220px;margin-top:8px">حفظ إعدادات المتجر</button></div>' +
       '<div class="panel"><h2>الطلبات</h2>' +
       '<div class="field" style="max-width:260px"><label>أقل مدة تحضير (بالساعات)</label>' +
       '<input id="leadHours" type="number" min="0" max="720" step="1" value="' + esc(Number(D.settings.lead_hours) >= 0 && D.settings.lead_hours != null ? D.settings.lead_hours : 24) + '">' +
@@ -662,6 +678,29 @@
       sb.from('settings').upsert(pairs).then(function (res) {
         if (res.error) { showToast('مشكلة: ' + res.error.message, true); return; }
         showToast('تم حفظ صفحة «عن توتا» ✓');
+        loadAll().then(render);
+      });
+      return;
+    }
+    if (act === 'save-shop') {
+      var sbx = document.getElementById('tabBody');
+      function val(id) { var e = document.getElementById(id); return e ? e.value : ''; }
+      function chk(id) { var e = document.getElementById(id); return e && e.checked ? '1' : '0'; }
+      var grams = Math.max(50, Math.min(500, Number(val('calcGrams')) || 150));
+      var pairs = [
+        { key: 'trust_line_on', value: chk('trustOn') },
+        { key: 'trust_line_text', value: val('trustText').trim() || DEFAULT_TRUST },
+        { key: 'coupon_on', value: chk('couponOn') },
+        { key: 'coupon_banner_text', value: val('couponText').trim() },
+        { key: 'home_reviews_on', value: chk('homeRevOn') },
+        { key: 'calc_on', value: chk('calcOn') },
+        { key: 'grams_per_person', value: String(grams) },
+        { key: 'pwa_on', value: chk('pwaOn') },
+        { key: 'pwa_text', value: val('pwaText').trim() || DEFAULT_PWA }
+      ];
+      sb.from('settings').upsert(pairs).then(function (res) {
+        if (res.error) { showToast('مشكلة: ' + res.error.message, true); return; }
+        showToast('تم حفظ إعدادات المتجر ✓');
         loadAll().then(render);
       });
       return;
