@@ -1,0 +1,4 @@
+const sql = "grant select, insert, update, delete on public.discount_codes to authenticated;\ngrant select on public.discount_codes to anon;\ngrant select, insert, update, delete on public.settings to authenticated;\ngrant select on public.settings to anon;\ngrant select, insert, update, delete on public.guest_works to authenticated;\ngrant select, insert, update, delete on public.site_visits to authenticated;\ngrant select, insert, update, delete on public.product_views to authenticated;\ngrant select, insert, update, delete on public.search_logs to authenticated;\nselect has_table_privilege('authenticated','public.discount_codes','INSERT') as dc_ins,\n       has_table_privilege('authenticated','public.settings','UPDATE') as st_upd;\n";
+const m = window.monaco.editor.getModels()[0];
+m.setValue(sql);
+return m.getValue().length;

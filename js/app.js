@@ -639,6 +639,7 @@
     var base = chosen ? Number(chosen.price) || 0 : Number(p.price) || 0;
     var d = discountOf(p);
     var unit = d ? Math.round(base * (100 - d.pct)) / 100 : base;
+    if (ui.codePercent) unit = Math.round(unit * (100 - ui.codePercent)) / 100;
     var total = unit * ui.qty;
     var img = (p.images && p.images[0]) ? absUrl(p.images[0]) : '';
     var lines = [
