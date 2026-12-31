@@ -214,7 +214,7 @@
       '</div></header>';
   }
   function searchBox() {
-    return '<div class="search-wrap"><input id="q" type="search" inputmode="search" placeholder="بتدور على إيه؟ تورت، كاب كيك، كنافة…" value="' + esc(state.search) + '">' +
+    return '<div class="search-wrap"><input id="q" type="search" inputmode="search" placeholder="بتدور على إيه؟ تورت، كنافة، جلاش…" value="' + esc(state.search) + '">' +
       '<span class="search-ico">🔍</span></div>';
   }
   function activeCats() {
@@ -264,8 +264,8 @@
     }
 
     h += '<div class="hero"><h1>حلويات معمولة بإيد بيتي…<br>وطعم يفتح النفس</h1>' +
-      '<p>تورت وجاتوهات وكاب كيك وحلويات شرقية وغربية — اطلب على واتساب والطلب يوصلك زي ما تحب.</p>' +
-      '<div class="hero-tags"><span>🍰 طازة كل يوم</span><span>🧁 كاب كيك</span><span>🎁 بوكسات مناسبات</span></div></div>';
+      '<p>تورت وكنافة وجلاش وكيك وكوبات — اطلب على واتساب والطلب يوصلك زي ما تحب.</p>' +
+      '<div class="hero-tags"><span>🍰 تورت بالطلب</span><span>🍯 كنافة وجلاش</span><span>🍫 كيك وكوبات</span></div></div>';
     if (setOn('coupon_on') && String(state.settings.coupon_banner_text || '').trim()) {
       h += '<div class="coupon-strip">' + esc(String(state.settings.coupon_banner_text).trim()) + '</div>';
     }
