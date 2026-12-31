@@ -21,6 +21,10 @@
     catch (e) { return ''; }
   }
   function waNum() { return String(cfg.WHATSAPP || '201142307953').replace(/\D/g, ''); }
+  function absUrl(u) {
+    if (!u) return '';
+    try { return new URL(u, location.href).href; } catch (e) { return u; }
+  }
   function ph(text) {
     var t = String(text || 'مطبخ توتا').slice(0, 14);
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600">' +
@@ -273,10 +277,12 @@
     var r = state.recipes.filter(function (x) { return x.id === id; })[0];
     if (!r) return header() + emptyBox('🤔', 'الوصفة دي مش موجودة.') + '<div style="text-align:center;margin-top:14px"><a class="back" href="#/recipes">→ كل الوصفات</a></div>';
     var base = Number(r.base_servings) || 4;
+    if (!ui.servings) ui.servings = base;
     var factor = ui.servings / base;
     var ings = Array.isArray(r.ingredients) ? r.ingredients : [];
     var steps = Array.isArray(r.steps) ? r.steps : [];
     function qtyOf(ing) {
+      if (ing && ing.fixed) return ing.qty ? esc(ing.qty) : '';
       var q = Number(ing.qty);
       if (!isFinite(q) || !q) return ing.qty ? esc(ing.qty) : '';
       var v = q * factor;
@@ -462,7 +468,7 @@
     var price = d ? d.now : Number(p.price) || 0;
     var text = p.name + ' من مطبخ توتا — ' + money(price) + (p.unit ? ' / ' + p.unit : '');
     var url = productUrl(p);
-    var img = (p.images && p.images[0]) ? p.images[0] : '';
+    var img = (p.images && p.images[0]) ? absUrl(p.images[0]) : '';
     if (img && navigator.canShare && window.File) {
       fetch(img, { mode: 'cors' }).then(function (r) { return r.blob(); }).then(function (blob) {
         var file = new File([blob], 'tota.jpg', { type: blob.type || 'image/jpeg' });
@@ -492,7 +498,7 @@
     var d = discountOf(p);
     var unit = d ? Math.round(base * (100 - d.pct)) / 100 : base;
     var total = unit * ui.qty;
-    var img = (p.images && p.images[0]) ? p.images[0] : '';
+    var img = (p.images && p.images[0]) ? absUrl(p.images[0]) : '';
     var lines = [
       'طلب من مطبخ توتا 🧁',
       'الصنف: ' + p.name,
@@ -500,7 +506,8 @@
       'الكمية: ' + ui.qty,
       'السعر: ' + money(unit) + (ui.qty > 1 ? ' × ' + ui.qty + ' = ' + money(total) : ''),
       d ? 'عليه خصم ' + d.pct + '%' : null,
-      img ? 'صورة الصنف: ' + img : null
+      img ? 'صورة الصنف: ' + img : null,
+      'لينك الصنف: ' + productUrl(p)
     ].filter(Boolean);
     var text = lines.join('\n');
     var btn = document.getElementById('orderBtn');
@@ -523,7 +530,7 @@
 
   /* ---------- start ---------- */
   window.addEventListener('hashchange', function () {
-    ui.gal = 0; ui.size = 0; ui.qty = 1;
+    ui.gal = 0; ui.size = 0; ui.qty = 1; ui.servings = 0;
     window.scrollTo(0, 0);
     render();
   });

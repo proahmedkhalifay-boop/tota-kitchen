@@ -251,7 +251,7 @@ h1,h2,h3,p{margin:0}
 
 /* floating whatsapp */
 .wa-float{
-  position:fixed;inset-inline-start:16px;bottom:96px;width:56px;height:56px;border-radius:50%;
+  position:fixed;inset-inline-end:14px;bottom:96px;width:56px;height:56px;border-radius:50%;
   background:linear-gradient(135deg,#25D366,#1EBE5A);display:grid;place-items:center;z-index:40;
   box-shadow:0 12px 28px rgba(37,211,102,.35);
 }
