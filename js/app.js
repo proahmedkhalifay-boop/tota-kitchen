@@ -38,11 +38,15 @@
     try { return new URL(u, location.href).href; } catch (e) { return u; }
   }
   function ph(text) {
-    var t = String(text || 'مطبخ توتا').slice(0, 14);
+    var t = String(text || 'مطبخ توتا');
+    var icon = /كنافة/.test(t) ? '🍯' : /جلاش/.test(t) ? '🥮' : /تورت/.test(t) ? '🎂'
+      : /اصابع/.test(t) ? '🥨' : /طاجن|^كب /.test(t) ? '🍮' : /كيك/.test(t) ? '🍰' : '🧁';
+    var name = t.length > 24 ? t.slice(0, 24) + '…' : t;
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600">' +
       '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FDEAF3"/><stop offset="1" stop-color="#F6C6DC"/></linearGradient></defs>' +
       '<rect width="600" height="600" fill="url(#g)"/>' +
-      '<text x="300" y="330" font-family="Cairo,Arial,sans-serif" font-size="46" fill="#8B0F3D" text-anchor="middle">' + esc(t) + '</text></svg>';
+      '<text x="300" y="300" font-size="150" text-anchor="middle">' + icon + '</text>' +
+      '<text x="300" y="400" font-family="Cairo,Arial,sans-serif" font-size="40" font-weight="700" fill="#8B0F3D" text-anchor="middle">' + esc(name) + '</text></svg>';
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
   /* يصغّر الصورة قبل الرفع — أسرع للعميل وأخف على التخزين */
