@@ -420,12 +420,12 @@
       }).join('') + '</div>';
     }
     h += '<div class="opt-label">الكمية</div><div class="qty"><button data-qty="-1" aria-label="أقل">−</button><span id="qtyVal">' + ui.qty + '</span><button data-qty="1" aria-label="أكتر">+</button></div>';
-    if (setOn('calc_on') && !sizes.length && /كيلو/.test(String(p.unit || ''))) {
+    if (setOn('calc_on') && sizeKg(p) > 0) {
       var defPeople = Math.max(1, Number(state.settings.calc_default_people) || 20);
       h += '<div class="calc-box"><div class="calc-head">🧮 حاسبة الكمية للمناسبات</div>' +
         '<div class="calc-row"><label for="calcPeople">عدد الأفراد</label>' +
         '<input id="calcPeople" type="number" min="1" max="500" inputmode="numeric" value="' + defPeople + '"></div>' +
-        '<div class="calc-out" id="calcOut" aria-live="polite">حوالي ' + calcKilos(defPeople) + ' كيلو</div>' +
+        '<div class="calc-out" id="calcOut" aria-live="polite">حوالي ' + calcKilos(defPeople, p) + ' ' + (sizesOf(p).length ? 'قطعة' : 'كيلو') + '</div>' +
         '<button class="btn btn-ghost" id="calcUse" type="button">حط الكمية في الطلب</button></div>';
     }
     var minD = earliestPick(), maxD = new Date(minD.getTime() + 30 * 864e5);
@@ -950,16 +950,15 @@
     if (calcInput) {
       calcInput.addEventListener('input', function () {
         var out = document.getElementById('calcOut');
-        if (out) out.textContent = 'حوالي ' + calcKilos(this.value) + ' كيلو';
+        if (out) out.textContent = 'حوالي ' + calcKilos(this.value, p) + ' ' + (sizesOf(p).length ? 'قطعة' : 'كيلو');
       });
       var calcUse = document.getElementById('calcUse');
       if (calcUse) calcUse.addEventListener('click', function () {
-        var grams = Math.max(50, Math.min(500, Number(state.settings.grams_per_person) || 150));
-        var kg = Math.max(1, Math.min(99, Math.ceil((Math.max(1, Number(calcInput.value) || 1) * grams) / 1000)));
-        ui.qty = kg;
+        var q2 = calcQty(calcInput.value, p);
+        ui.qty = q2;
         refreshProduct(p);
         var msg = document.getElementById('addCartMsg');
-        if (msg) msg.innerHTML = '<div class="notice ok">الكمية بقت ' + TotaShared.arNum(kg) + ' كيلو — تقدر تضيفها للسلة.</div>';
+        if (msg) msg.innerHTML = '<div class="notice ok">الكمية بقت ' + TotaShared.arNum(q2) + ' ' + (sizesOf(p).length ? 'قطعة' : 'كيلو') + ' — تقدر تضيفها للسلة.</div>';
       });
     }
     bindDatePicker();
@@ -1209,10 +1208,27 @@
       else { a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener'); }
     });
   }
-  function calcKilos(people) {
-    var grams = Math.max(50, Math.min(500, Number(state.settings.grams_per_person) || 150));
-    var kg = Math.max(1, Math.ceil((Math.max(1, Number(people) || 1) * grams) / 1000));
-    return TotaShared.arNum(kg);
+  function sizeKg(p) {
+    var sizes = sizesOf(p);
+    if (sizes.length) {
+      var lab = String(sizes[Math.min(ui.size, sizes.length - 1)].label || '');
+      var m = lab.match(/([0-9]+(?:[.,][0-9]+)?)/);
+      if (m && /كيلو/.test(lab)) return Number(String(m[1]).replace(',', '.')) || 1;
+      if (m) return 0;
+      return /كيلو/.test(String(p.unit || '')) ? 1 : 0;
+    }
+    return /كيلو/.test(String(p.unit || '')) ? 1 : 0;
+  }
+  function gramsPerPerson() {
+    return Math.max(50, Math.min(500, Number(state.settings.grams_per_person) || 150));
+  }
+  function calcQty(people, p) {
+    var need = (Math.max(1, Number(people) || 1) * gramsPerPerson()) / 1000;
+    var per = sizeKg(p) || 1;
+    return Math.max(1, Math.min(99, Math.ceil(need / per)));
+  }
+  function calcKilos(people, p) {
+    return TotaShared.arNum(calcQty(people, p));
   }
   function homeReviews() {
     if (!setOn('home_reviews_on')) return [];
