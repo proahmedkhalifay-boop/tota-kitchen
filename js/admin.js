@@ -417,6 +417,10 @@
   }
 
   /* ---------- reviews ---------- */
+  function homeIds() {
+    return String(D.settings.home_review_ids || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+  }
+  function isHome(id) { return homeIds().indexOf(id) > -1; }
   function reviewsHTML() {
     var pend = D.reviews.filter(function (r) { return !r.is_approved; });
     var ok = D.reviews.filter(function (r) { return r.is_approved; });
@@ -426,6 +430,7 @@
         '<div class="li-sub">' + esc(p ? p.name : 'صنف محذوف') + ' · ' + new Date(r.created_at).toLocaleDateString('ar-EG') + '</div>' +
         (r.comment ? '<div style="font-size:13px;color:#5C3247;margin-top:4px">' + esc(r.comment) + '</div>' : '') + '</div>' +
         '<div class="li-actions">' +
+        (approved ? '<button class="btn-sm' + (isHome(r.id) ? ' primary' : '') + '" data-act="home-rev" data-id="' + r.id + '">' + (isHome(r.id) ? 'في الرئيسية ✓' : 'خليه في الرئيسية') + '</button>' : '') +
         (approved ? '<button class="btn-sm" data-act="review-set" data-id="' + r.id + '" data-val="0">إخفاء</button>'
           : '<button class="btn-sm primary" data-act="review-set" data-id="' + r.id + '" data-val="1">موافقة</button>') +
         '<button class="btn-sm danger" data-act="del" data-kind="reviews" data-id="' + r.id + '">حذف</button></div></div>';
@@ -678,6 +683,18 @@
       sb.from('settings').upsert(pairs).then(function (res) {
         if (res.error) { showToast('مشكلة: ' + res.error.message, true); return; }
         showToast('تم حفظ صفحة «عن توتا» ✓');
+        loadAll().then(render);
+      });
+      return;
+    }
+    if (act === 'home-rev') {
+      var rid = el.getAttribute('data-id');
+      var ids = homeIds();
+      var at = ids.indexOf(rid);
+      if (at > -1) ids.splice(at, 1); else ids.push(rid);
+      sb.from('settings').upsert([{ key: 'home_review_ids', value: ids.join(',') }]).then(function (res) {
+        if (res.error) { showToast('مشكلة: ' + res.error.message, true); return; }
+        showToast(ids.length ? 'تم التحديث ✓' : 'اتشال من الرئيسية');
         loadAll().then(render);
       });
       return;

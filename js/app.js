@@ -4,7 +4,7 @@
   var cfg = window.TOTA_CONFIG || {};
   var app = document.getElementById('app');
   var sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
-  var state = { categories: [], products: [], works: [], recipes: [], top: [], settings: {}, guests: [], ready: false, error: null, search: '' };
+  var state = { categories: [], products: [], works: [], recipes: [], top: [], settings: {}, guests: [], reviews: [], ready: false, error: null, search: '' };
   var ui = { gal: 0, size: 0, qty: 1, servings: 0, code: '', codePercent: 0, codeMsg: '', pickDate: '' };
 
   var esc = TotaShared.esc;
@@ -110,7 +110,8 @@
       sb.from('recipes').select('*').eq('is_active', true).order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
       sb.rpc('top_products', { p_limit: 6 }),
       sb.from('settings').select('key,value'),
-      sb.from('guest_works').select('*').eq('status', 'approved').order('created_at', { ascending: false })
+      sb.from('guest_works').select('*').eq('status', 'approved').order('created_at', { ascending: false }),
+      sb.from('reviews').select('*').eq('is_approved', true).order('created_at', { ascending: false })
     ]).then(function (res) {
       var err = res.map(function (r) { return r.error; }).filter(Boolean)[0];
       if (err) throw err;
@@ -123,6 +124,7 @@
       state.settings = {};
       ((res[5] && res[5].data) || []).forEach(function (row) { state.settings[row.key] = row.value; });
       state.guests = (res[6] && res[6].data) || [];
+      state.reviews = (res[7] && res[7].data) || [];
       state.ready = true;
     }).catch(function (e) {
       state.error = e && (e.message || e.hint) ? (e.message || e.hint) : 'تعذر تحميل البيانات';
@@ -322,6 +324,16 @@
         }).join('') + '</div></section>';
     }
 
+    var homeRevs = homeReviews();
+    if (homeRevs.length >= 2) {
+      h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>آراء العملاء</h2></div>' +
+        '<div class="rev-grid">' + homeRevs.map(function (r) {
+          var p = state.products.filter(function (x) { return x.id === r.product_id; })[0];
+          return '<div class="rev-card"><div class="rev-stars">' + '★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 5))) + '</div>' +
+            (r.comment ? '<div class="rev-text">' + esc(r.comment) + '</div>' : '') +
+            '<div class="rev-who">— ' + esc(r.name) + (p ? ' · ' + esc(p.name) : '') + '</div></div>';
+        }).join('') + '</div></section>';
+    }
     if (works.length) {
       h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>آخر أعمالي</h2>' +
         '<a class="link-more" href="#/works">شوف الكل</a></div><div class="works-strip">' +
@@ -1172,6 +1184,17 @@
       if (isPhone()) a.removeAttribute('target');
       else { a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener'); }
     });
+  }
+  function homeReviews() {
+    if (!setOn('home_reviews_on')) return [];
+    var all = state.reviews || [];
+    if (!all.length) return [];
+    var picked = String(state.settings.home_review_ids || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    if (picked.length) {
+      var sel = all.filter(function (r) { return picked.indexOf(r.id) > -1; });
+      if (sel.length) return sel.slice(0, 3);
+    }
+    return all.slice(0, 3);
   }
   function trustLineHTML() {
     if (!setOn('trust_line_on')) return '';
