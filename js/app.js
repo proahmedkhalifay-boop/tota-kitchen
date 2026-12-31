@@ -421,7 +421,7 @@
         '<button class="btn btn-wa" id="orderBtn" disabled style="opacity:.55;cursor:not-allowed">غير متوفر</button>';
     } else {
       if (st !== null && st <= 3) h += '<div class="stock-low">آخر ' + st + ' قطع متاحة</div>';
-      h += '<button class="btn btn-wa" id="orderBtn">اطلب على واتساب</button>' +
+      h += '<a class="btn btn-wa" id="orderBtn" href="' + esc(orderHrefFor(p)) + '" target="_blank" rel="noopener">اطلب على واتساب</a>' +
         '<button class="btn btn-ghost" id="addCartBtn" style="margin-top:10px">أضف للسلة 🛒</button>' +
         '<div id="addCartMsg" class="add-cart-msg" role="status" aria-live="polite"></div>';
     }
@@ -653,7 +653,7 @@
     }
     h += '<div class="cart-total"><span>الإجمالي</span><b>' + money(cartTotal(items)) + '</b></div>';
     h += cartDateBlock();
-    h += '<button class="btn btn-wa" id="cartSend" style="margin-top:14px">ابعت الطلب على واتساب</button>';
+    h += '<a class="btn btn-wa" id="cartSend" style="margin-top:14px" href="' + esc(cartHref()) + '" target="_blank" rel="noopener">ابعت الطلب على واتساب</a>';
     h += '<div id="cartMsg" role="status" aria-live="polite"></div>';
     h += '<a class="back" href="#/categories" style="display:inline-block;margin-top:14px">→ كمّل تسوق</a></section>';
     return h;
@@ -881,7 +881,12 @@
         });
       });
       var sendBtn = document.getElementById('cartSend');
-      if (sendBtn) sendBtn.addEventListener('click', sendCart);
+      if (sendBtn) sendBtn.addEventListener('click', function (e) {
+        var items = cartItems();
+        if (!items.length || items.some(function (i) { return i.soldout; }) || !ui.pickDate) { e.preventDefault(); sendCart(); return; }
+        if (cartCode) sb.rpc('use_code', { p_code: cartCode.code }).then(function () {}, function () {});
+        if (this.tagName === 'BUTTON') { e.preventDefault(); sendCart(); }
+      });
       var codeRm = document.getElementById('cartCodeRm');
       if (codeRm) codeRm.addEventListener('click', function () { saveCartCode(null); render(); });
       return;
@@ -941,7 +946,12 @@
     });
 
     var orderBtn = document.getElementById('orderBtn');
-    if (orderBtn) orderBtn.addEventListener('click', function () { orderOnWhatsApp(p); });
+    if (orderBtn) orderBtn.addEventListener('click', function (e) {
+      if (stockOf(p) === 0) { e.preventDefault(); return; }
+      if (!ui.pickDate) { e.preventDefault(); needDate(); return; }
+      if (ui.codePercent && ui.code) sb.rpc('use_code', { p_code: ui.code }).then(function () {}, function () {});
+      if (this.tagName === 'BUTTON') { e.preventDefault(); openWhatsApp(orderTextFor(p)); }
+    });
     var shareBtn = document.getElementById('shareBtn');
     if (shareBtn) shareBtn.addEventListener('click', function () { shareProduct(p); });
     var cardBtn = document.getElementById('cardBtn');
@@ -1148,6 +1158,16 @@
     window.open(wa, '_blank');
   }
 
+  function refreshSendLinks() {
+    var a = document.getElementById('orderBtn');
+    var r = currentRoute();
+    if (a && a.tagName === 'A' && r.path === 'product') {
+      var p = state.products.filter(function (x) { return x.id === r.id; })[0];
+      if (p) a.setAttribute('href', orderHrefFor(p));
+    }
+    var c = document.getElementById('cartSend');
+    if (c && c.tagName === 'A') c.setAttribute('href', cartHref());
+  }
   function refreshProduct(p) {
     var imgs = (p.images && p.images.length) ? p.images : [ph(p.name)];
     if (ui.gal >= imgs.length) ui.gal = 0;
@@ -1171,6 +1191,7 @@
     var pr = document.getElementById('pdPrice'); if (pr) pr.textContent = money(unitPrice);
     var un = document.getElementById('pdUnit'); if (un) un.textContent = unit + (sizes.length ? '' : ' — السعر للوحدة');
     var tt = document.getElementById('pdTotal'); if (tt) tt.textContent = money(unitPrice * ui.qty);
+    refreshSendLinks();
   }
   function bindDatePicker() {
     var el = document.getElementById('pickDate');
@@ -1182,19 +1203,10 @@
         hint.classList.remove('err');
         hint.textContent = this.value ? '✅ ' + fmtPick(this.value) : 'اختار يوم الاستلام';
       }
+      refreshSendLinks();
     });
   }
-  function sendCart() {
-    var box = document.getElementById('cartMsg');
-    function say(t, err) { if (box) box.innerHTML = '<div class="notice' + (err ? ' err' : '') + '">' + t + '</div>'; }
-    var items = cartItems();
-    if (!items.length) { say('السلة فاضية.', true); return; }
-    if (items.some(function (i) { return i.soldout; })) { say('فيه صنف غير متوفر في السلة — شيله الأول عشان تكمل.', true); return; }
-    if (!ui.pickDate) {
-      var hint = document.getElementById('pickHint');
-      if (hint) { hint.textContent = 'اختار يوم الاستلام الأول قبل ما تبعت الطلب'; hint.classList.add('err'); hint.scrollIntoView({ block: 'center' }); }
-      return;
-    }
+  function cartTextFor(items) {
     var lines = ['طلب من مطبخ توتا 🧁'];
     items.forEach(function (it, i) {
       lines.push((i + 1) + ') ' + it.p.name + (it.label ? ' — ' + it.label : '') +
@@ -1202,23 +1214,31 @@
     });
     if (cartCode) lines.push('كود خصم: ' + cartCode.code + ' (خصم ' + cartCode.percent + '%)');
     lines.push('الإجمالي: ' + money(cartTotal(items)));
-    lines.push('يوم الاستلام: ' + fmtPick(ui.pickDate));
+    if (ui.pickDate) lines.push('يوم الاستلام: ' + fmtPick(ui.pickDate));
     lines.push('لينك المتجر: ' + (cfg.SITE_URL || location.origin + location.pathname));
+    return lines.join('\n');
+  }
+  function cartHref() { return waUrl(cartTextFor(cartItems())); }
+  function sendCart() {
+    var box = document.getElementById('cartMsg');
+    function say(t, err) { if (box) box.innerHTML = '<div class="notice' + (err ? ' err' : '') + '">' + t + '</div>'; }
+    var items = cartItems();
+    if (!items.length) { say('السلة فاضية.', true); return; }
+    if (items.some(function (i) { return i.soldout; })) { say('فيه صنف غير متوفر في السلة — شيله الأول عشان تكمل.', true); return; }
+    if (!ui.pickDate) { needDate(); return; }
     say('بنفتح واتساب…');
     if (cartCode) sb.rpc('use_code', { p_code: cartCode.code }).then(function () {}, function () {});
-    openWhatsApp(lines.join('\n'));
+    openWhatsApp(cartTextFor(items));
   }
-  function orderOnWhatsApp(p) {
-    if (stockOf(p) === 0) return;
-    if (!ui.pickDate) {
-      var hint = document.getElementById('pickHint');
-      if (hint) {
-        hint.textContent = 'اختار يوم الاستلام الأول قبل ما تبعت الطلب';
-        hint.classList.add('err');
-        hint.scrollIntoView({ block: 'center' });
-      }
-      return;
+  function needDate() {
+    var hint = document.getElementById('pickHint');
+    if (hint) {
+      hint.textContent = 'اختار يوم الاستلام الأول قبل ما تبعت الطلب';
+      hint.classList.add('err');
+      hint.scrollIntoView({ block: 'center' });
     }
+  }
+  function orderTextFor(p) {
     var sizes = Array.isArray(p.sizes) ? p.sizes.filter(function (s) { return s && (s.label || s.price); }) : [];
     var chosen = sizes.length ? sizes[Math.min(ui.size, sizes.length - 1)] : null;
     var base = chosen ? Number(chosen.price) || 0 : Number(p.price) || 0;
@@ -1232,18 +1252,21 @@
       'الصنف: ' + p.name,
       chosen ? 'الحجم: ' + (chosen.label || '') : null,
       'الكمية: ' + ui.qty,
-      'يوم الاستلام: ' + fmtPick(ui.pickDate),
+      ui.pickDate ? 'يوم الاستلام: ' + fmtPick(ui.pickDate) : null,
       'السعر: ' + money(unit) + (ui.qty > 1 ? ' × ' + ui.qty + ' = ' + money(total) : ''),
       d ? 'عليه خصم ' + d.pct + '%' : null,
       ui.codePercent ? 'كود خصم: ' + ui.code + ' (خصم ' + ui.codePercent + '%)' : null,
       img ? 'صورة الصنف: ' + img : null,
       'لينك الصنف: ' + productUrl(p)
     ].filter(Boolean);
-    var text = lines.join('\n');
-    var btn = document.getElementById('orderBtn');
-    if (btn) btn.disabled = true;
+    return lines.join('\n');
+  }
+  function orderHrefFor(p) { return waUrl(orderTextFor(p)); }
+  function orderOnWhatsApp(p) {
+    if (stockOf(p) === 0) return;
+    if (!ui.pickDate) { needDate(); return; }
     if (ui.codePercent && ui.code) sb.rpc('use_code', { p_code: ui.code }).then(function () {}, function () {});
-    openWhatsApp(text, btn);
+    openWhatsApp(orderTextFor(p));
   }
 
   function isPhone() {
@@ -1251,29 +1274,15 @@
   }
 
   /* يفتح تطبيق واتساب مباشرة على الموبايل، ولو التطبيق مش موجود يروح على wa.me */
-  function openWhatsApp(text, btn) {
-    var num = waNum();
-    var web = 'https://wa.me/' + num + '?text=' + encodeURIComponent(text);
-    if (btn) setTimeout(function () { btn.disabled = false; }, 2500);
-    if (!isPhone()) {
-      window.open(web, '_blank');
-      return;
-    }
-    var fell = false;
-    function fallback() {
-      if (fell || document.hidden) return;
-      fell = true;
-      window.location.href = web;
-    }
-    document.addEventListener('visibilitychange', function () {
-      if (document.hidden) fell = true;
-    }, { once: true });
-    setTimeout(fallback, 1600);
-    try {
-      window.location.href = 'whatsapp://send?phone=' + num + '&text=' + encodeURIComponent(text);
-    } catch (e) {
-      fallback();
-    }
+  function waUrl(text) {
+    return 'https://wa.me/' + waNum() + '?text=' + encodeURIComponent(text);
+  }
+  /* wa.me بيفتح التطبيق لوحده على الموبايل — لينك مباشر بدل سكيم whatsapp:// اللي بيتحظر في متصفحات كتير */
+  function openWhatsApp(text) {
+    var web = waUrl(text);
+    var w = null;
+    try { w = window.open(web, '_blank'); } catch (e) {}
+    if (!w) location.href = web;
   }
 
   /* ---------- analytics ---------- */
