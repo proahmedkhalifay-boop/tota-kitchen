@@ -2,7 +2,28 @@
 (function () {
   'use strict';
   var cfg = window.TOTA_CONFIG || {};
-  var sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+  /* تخزين الجلسة: localStorage لو «تذكرني» مفعّل، وإلا sessionStorage (بتنتهي مع إغلاق المتصفح) */
+  var rememberStore = {
+    getItem: function (k) {
+      var useLocal = true;
+      try { useLocal = localStorage.getItem('tota_remember') !== '0'; } catch (e) {}
+      var v = useLocal ? localStorage.getItem(k) : sessionStorage.getItem(k);
+      if (v == null) v = sessionStorage.getItem(k) || localStorage.getItem(k);
+      return v;
+    },
+    setItem: function (k, v) {
+      var useLocal = true;
+      try { useLocal = localStorage.getItem('tota_remember') !== '0'; } catch (e) {}
+      (useLocal ? localStorage : sessionStorage).setItem(k, v);
+    },
+    removeItem: function (k) {
+      try { localStorage.removeItem(k); } catch (e) {}
+      try { sessionStorage.removeItem(k); } catch (e) {}
+    }
+  };
+  var sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
+    auth: { storage: rememberStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+  });
   var root = document.getElementById('admin');
   var S = { session: null, ready: false, tab: 'products', editing: null, busy: false, toast: null };
   var D = { categories: [], products: [], recipes: [], works: [], reviews: [], guests: [], settings: {}, codes: [], visits: [], views: [], searches: [] };
@@ -45,6 +66,7 @@
       '<h1>لوحة تحكم مطبخ توتا</h1><p>ادخل باسم المستخدم وكلمة السر</p>' +
       '<form id="loginForm"><div class="field"><label>اسم المستخدم</label><input name="username" autocomplete="username" required placeholder="admin"></div>' +
       '<div class="field"><label>كلمة السر</label><div class="pw-wrap"><input name="password" id="loginPw" type="password" autocomplete="current-password" required><button type="button" class="pw-eye" data-act="toggle-pw" aria-label="إظهار كلمة السر">👁</button></div></div>' +
+      '<label class="switch" style="margin:2px 0 14px"><input type="checkbox" name="remember" id="rememberMe" checked> تذكرني (تفضل داخل على الجهاز ده)</label>' +
       '<button class="btn btn-primary" type="submit">دخول</button><div id="loginMsg"></div></form>' +
       '<p style="margin-top:14px"><a href="index.html" style="color:#8B0F3D;font-size:13px;font-weight:700">← رجوع للمتجر</a></p></div>';
   }
@@ -725,6 +747,8 @@
       e.preventDefault();
       var f = e.target;
       var msg = document.getElementById('loginMsg');
+      var rem = document.getElementById('rememberMe');
+      try { localStorage.setItem('tota_remember', rem && rem.checked ? '1' : '0'); } catch (err) {}
       msg.innerHTML = '<div class="notice">بندخل…</div>';
       signIn(f.username.value.trim(), (f.password.value || '').trim()).then(function (res) {
         if (res.error) {
