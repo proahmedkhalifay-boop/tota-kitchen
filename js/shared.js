@@ -43,7 +43,7 @@
       }
       function sync() {
         txt.textContent = label();
-        wrap.classList.toggle('empty', !inp.value);
+        wrap.classList.toggle('df-empty', !inp.value);
       }
       ['change', 'input', 'blur', 'focus', 'click'].forEach(function (ev) { inp.addEventListener(ev, sync); });
       sync();
