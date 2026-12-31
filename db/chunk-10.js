@@ -1,0 +1,4 @@
+const sql = "create or replace function public.top_products(p_limit int default 6)\nreturns table(product_id uuid, views int)\nlanguage sql security definer set search_path = public as $$\n  select pv.product_id, sum(pv.views)::int as views\n  from public.product_views pv\n  group by pv.product_id\n  order by 2 desc\n  limit greatest(1, least(coalesce(p_limit, 6), 20));\n$$;\ngrant execute on function public.top_products(int) to anon, authenticated;\nselect proname from pg_proc where proname in ('top_products','log_visit','log_search','log_product_view');\n";
+const m = window.monaco.editor.getModels()[0];
+m.setValue(sql);
+return m.getValue().length;

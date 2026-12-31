@@ -4,7 +4,7 @@
   var cfg = window.TOTA_CONFIG || {};
   var app = document.getElementById('app');
   var sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
-  var state = { categories: [], products: [], works: [], recipes: [], ready: false, error: null, search: '' };
+  var state = { categories: [], products: [], works: [], recipes: [], top: [], ready: false, error: null, search: '' };
   var ui = { gal: 0, size: 0, qty: 1, servings: 0 };
 
   function esc(s) {
@@ -64,7 +64,8 @@
       sb.from('categories').select('*').eq('is_active', true).order('sort_order', { ascending: true }),
       sb.from('products').select('*').eq('is_active', true).order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
       sb.from('works').select('*').eq('is_active', true).order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
-      sb.from('recipes').select('*').eq('is_active', true).order('sort_order', { ascending: true }).order('created_at', { ascending: false })
+      sb.from('recipes').select('*').eq('is_active', true).order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
+      sb.rpc('top_products', { p_limit: 6 })
     ]).then(function (res) {
       var err = res.map(function (r) { return r.error; }).filter(Boolean)[0];
       if (err) throw err;
@@ -72,6 +73,8 @@
       state.products = res[1].data || [];
       state.works = res[2].data || [];
       state.recipes = res[3].data || [];
+      var topRows = (res[4] && res[4].data) || [];
+      state.top = topRows.map(function (r) { return r.product_id; }).filter(Boolean);
       state.ready = true;
     }).catch(function (e) {
       state.error = e && (e.message || e.hint) ? (e.message || e.hint) : 'تعذر تحميل البيانات';
@@ -83,7 +86,7 @@
   function header() {
     return '<header class="topbar">' +
       '<a class="brand" href="#/home">' +
-      '<img src="assets/logo.png" alt="مطبخ توتا">' +
+      '<img src="assets/mark.png" alt="مطبخ توتا">' +
       '<span class="brand-txt"><span class="brand-name">مطبخ توتا</span><span class="brand-sub">حلويات بيتي ووصفات مصرية</span></span>' +
       '</a>' +
       '<div class="topbar-actions">' +
@@ -93,6 +96,11 @@
   function searchBox() {
     return '<div class="search-wrap"><input id="q" type="search" inputmode="search" placeholder="بتدور على إيه؟ تورت، كاب كيك، كنافة…" value="' + esc(state.search) + '">' +
       '<span class="search-ico">🔍</span></div>';
+  }
+  function activeCats() {
+    return state.categories.filter(function (c) {
+      return state.products.some(function (p) { return p.category_id === c.id; });
+    });
   }
   function catName(id) {
     var c = state.categories.filter(function (x) { return x.id === id; })[0];
@@ -128,6 +136,7 @@
     if (state.error) h += '<div class="err-box">فيه مشكلة في تحميل البيانات: ' + esc(state.error) + '</div>';
 
     if (q) {
+      logSearch(q, list.length);
       h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>نتيجة البحث</h2></div>';
       h += list.length ? '<div class="grid">' + list.map(productCard).join('') + '</div>' : emptyBox('🔍', 'مفيش صنف بالاسم ده. جرّب كلمة تانية.');
       h += '</section>';
@@ -140,8 +149,9 @@
 
     h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>الأقسام</h2>' +
       '<a class="link-more" href="#/categories">شوف الكل</a></div>';
-    h += state.categories.length
-      ? '<div class="cats">' + state.categories.map(function (c) {
+    var shownCats = activeCats();
+    h += shownCats.length
+      ? '<div class="cats">' + shownCats.map(function (c) {
           var n = state.products.filter(function (p) { return p.category_id === c.id; }).length;
           return '<a class="cat-card" href="#/category/' + c.id + '"><div class="cat-ico">' + esc(c.icon || '🍰') + '</div>' +
             '<div class="cat-name">' + esc(c.name) + '</div><div class="cat-count">' + n + ' صنف</div></a>';
@@ -153,6 +163,14 @@
       '<a class="link-more" href="#/categories">كل الأصناف</a></div>';
     h += shown.length ? '<div class="grid">' + shown.slice(0, 8).map(productCard).join('') + '</div>' : emptyBox('🍰', 'لسه مفيش أصناف. أول ما تضيفها من لوحة التحكم هتظهر هنا.');
     h += '</section>';
+
+    var topItems = state.top.map(function (id) {
+      return state.products.filter(function (p) { return p.id === id; })[0];
+    }).filter(Boolean).slice(0, 4);
+    if (topItems.length >= 2) {
+      h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>الأكثر طلباً</h2></div>' +
+        '<div class="grid">' + topItems.map(productCard).join('') + '</div></section>';
+    }
 
     if (works.length) {
       h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>آخر أعمالي</h2>' +
@@ -175,8 +193,9 @@
   function viewCategories() {
     var h = header() + searchBox();
     h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>كل الأقسام</h2></div>';
-    h += state.categories.length
-      ? '<div class="cats">' + state.categories.map(function (c) {
+    var allCats = activeCats();
+    h += allCats.length
+      ? '<div class="cats">' + allCats.map(function (c) {
           var n = state.products.filter(function (p) { return p.category_id === c.id; }).length;
           return '<a class="cat-card" href="#/category/' + c.id + '"><div class="cat-ico">' + esc(c.icon || '🍰') + '</div>' +
             '<div class="cat-name">' + esc(c.name) + '</div><div class="cat-count">' + n + ' صنف</div></a>';
@@ -375,6 +394,7 @@
     if (r.path !== 'product') return;
     var p = state.products.filter(function (x) { return x.id === r.id; })[0];
     if (!p) return;
+    logProductView(p.id);
 
     Array.prototype.forEach.call(document.querySelectorAll('[data-thumb]'), function (t) {
       t.addEventListener('click', function () {
@@ -528,6 +548,31 @@
     }).catch(openWa);
   }
 
+  /* ---------- analytics ---------- */
+  function oncePerSession(key) {
+    try {
+      if (sessionStorage.getItem(key)) return false;
+      sessionStorage.setItem(key, '1');
+      return true;
+    } catch (e) { return true; }
+  }
+  function logVisit() {
+    if (!oncePerSession('tota_visit')) return;
+    sb.rpc('log_visit').then(function () {}, function () {});
+  }
+  function logProductView(id) {
+    if (!id || !oncePerSession('tota_pv_' + id)) return;
+    sb.rpc('log_product_view', { p_product: id }).then(function () {}, function () {});
+  }
+  var searchTimer = null;
+  function logSearch(term, count) {
+    if (!term || term.length < 2) return;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function () {
+      sb.rpc('log_search', { p_term: term, p_results: count }).then(function () {}, function () {});
+    }, 1200);
+  }
+
   /* ---------- start ---------- */
   window.addEventListener('hashchange', function () {
     ui.gal = 0; ui.size = 0; ui.qty = 1; ui.servings = 0;
@@ -551,6 +596,7 @@
     });
   }
 
+  logVisit();
   render();
   loadAll().then(function () {
     var r = currentRoute();
