@@ -23,9 +23,9 @@ window.TOTA_DEMO = {
       id: 'demo-3',
       name: 'هبة عبد الله',
       phone: '201142307953',
-      caption: 'قطايف بالجبن والمكسرات — أسيبها على الطلب وأسلّمها طازة.',
+      caption: 'أم علي بالمكسرات ورز بلبن — حلويات شرقية على أصولها، بالطلب.',
       created_at: '2026-12-26T16:40:00Z',
-      images: ['assets/recipes/qatayef.jpg']
+      images: ['assets/recipes/om_ali.jpg', 'assets/recipes/roz_bel_laban.jpg']
     },
     {
       id: 'demo-4',
@@ -33,15 +33,15 @@ window.TOTA_DEMO = {
       phone: '201142307953',
       caption: 'كوكيز وبسكوت شوكولاتة للضيافة والطلبات الصغيرة.',
       created_at: '2026-12-24T13:15:00Z',
-      images: ['assets/recipes/cookies.jpg', 'assets/recipes/mahalabia.jpg']
+      images: ['assets/recipes/cookies.jpg']
     },
     {
       id: 'demo-5',
       name: 'نور محمود',
       phone: '201142307953',
-      caption: 'أم علي بالمكسرات ورز بلبن — حلويات شرقية على أصولها.',
+      caption: 'مهلبية بالمكسرات وسحلب — حلويات باردة على الطلب.',
       created_at: '2026-12-22T19:30:00Z',
-      images: ['assets/recipes/om_ali.jpg', 'assets/recipes/roz_bel_laban.jpg', 'assets/recipes/cheesecake.jpg']
+      images: ['assets/recipes/mahalabia.jpg', 'assets/recipes/sahlab.jpg']
     }
   ]
 };
