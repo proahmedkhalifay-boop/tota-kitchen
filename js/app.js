@@ -212,7 +212,7 @@
         recipes.map(recipeCard).join('') + '</div></section>';
     }
 
-    h += '<div class="footer"><a href="#/about" style="color:#8B0F3D;font-weight:700">عن توتا</a> · <a href="#/showcase" style="color:#8B0F3D;font-weight:700">اعرض شغلك</a><br>مطبخ توتا — حلويات بيتي ووصفات مصرية<br>للطلب: <span dir="ltr">01142307953</span></div>';
+    h += '<div class="footer"><a href="#/about" style="color:#8B0F3D;font-weight:700">عن توتا</a> · <a href="#/showcase" style="color:#8B0F3D;font-weight:700">اعرض شغلك</a> · <a href="admin.html" class="foot-admin">لوحة التحكم</a><br>مطبخ توتا — حلويات بيتي ووصفات مصرية<br>للطلب: <span dir="ltr">01142307953</span></div>';
     return h;
   }
 

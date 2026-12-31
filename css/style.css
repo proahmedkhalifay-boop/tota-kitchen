@@ -377,3 +377,5 @@ body.theme-showcase .notice.err{background:#FDECEC;border:1px solid #F3C6C6;colo
 .bottomnav{grid-template-columns:repeat(5,1fr)}
 .bottomnav a{font-size:10.5px}
 @media(min-width:900px){.bottomnav{grid-template-columns:repeat(5,1fr)}}
+.foot-admin{color:#B08C9B;font-weight:600;opacity:.85}
+.foot-admin:hover{color:var(--burgundy);opacity:1}
