@@ -387,6 +387,7 @@
           var p = state.products.filter(function (x) { return x.id === r.product_id; })[0];
           return '<div class="rev-card"><div class="rev-stars">' + '★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 5))) + '</div>' +
             (r.comment ? '<div class="rev-text">' + esc(r.comment) + '</div>' : '') +
+            (r.image_url ? '<a class="rev-shot" href="' + esc(r.image_url) + '" target="_blank" rel="noopener" title="افتح الصورة بالحجم الكامل"><img src="' + esc(r.image_url) + '" alt="صورة من المحادثة" loading="lazy"></a>' : '') +
             '<div class="rev-who">— ' + esc(r.name) + (p ? ' · ' + esc(p.name) : '') + '</div></div>';
         }).join('') + '</div></section>';
     }
@@ -1299,6 +1300,7 @@
       box.innerHTML = list.map(function (rv) {
         return '<div class="review"><div class="review-head"><span>' + esc(rv.name) + '</span>' + stars(Number(rv.rating) || 5) + '</div>' +
           (rv.comment ? '<div class="review-body">' + esc(rv.comment) + '</div>' : '') +
+          (rv.image_url ? '<a class="review-shot" href="' + esc(rv.image_url) + '" target="_blank" rel="noopener" title="افتح الصورة بالحجم الكامل"><img src="' + esc(rv.image_url) + '" alt="صورة من المحادثة" loading="lazy"></a>' : '') +
           '<div class="review-date">' + esc(fmtDate(rv.created_at)) + '</div></div>';
       }).join('');
     });
@@ -1665,7 +1667,7 @@
   function calcLine(people, p) { return 'حوالي ' + calcWord(people, p); }
   function homeReviews() {
     if (!setOn('home_reviews_on')) return [];
-    var all = state.reviews || [];
+    var all = (state.reviews || []).filter(function (r) { return !(r.is_manual && !setOn('manual_reviews_on')); });
     if (!all.length) return [];
     var picked = String(state.settings.home_review_ids || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
     if (picked.length) {

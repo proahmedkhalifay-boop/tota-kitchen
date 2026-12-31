@@ -151,3 +151,18 @@
 .cx-price{border:1px solid #F3DEE8;border-radius:12px;padding:9px 10px;font-family:inherit;font-size:13px}
 
 .cx-req-img img{font-size:0;color:transparent}
+
+/* إضافة رأي من عند الأدمن */
+.tag-manual{display:inline-block;font-size:10.5px;font-weight:700;color:#8B0F3D;background:#FDEAF3;border:1px solid #F3DEE8;border-radius:999px;padding:1px 8px;margin-inline-start:6px;vertical-align:middle}
+.li-shot{display:block;margin-top:8px;max-width:130px;max-height:130px;border-radius:10px;border:1px solid var(--line);object-fit:cover}
+.rv-thumb-box{margin-top:10px}
+.rv-thumb{max-height:130px;max-width:100%;border-radius:10px;border:1px solid var(--line)}
+.rv-form-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.rv-modal{position:fixed;inset:0;z-index:200;background:rgba(24,6,14,.72);display:grid;place-items:center;padding:14px;overflow:auto}
+.rv-modal-in{background:#fff;border-radius:18px;padding:14px;max-width:600px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.rv-modal-head{font-weight:800;color:var(--burgundy);margin-bottom:6px;font-size:15px}
+.rv-canvas-wrap{margin:0 auto;touch-action:none;position:relative;max-width:100%}
+.rv-canvas-wrap canvas{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line);cursor:crosshair}
+.rv-tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.rv-actions{display:flex;gap:8px;margin-top:12px}
+.rv-actions .btn{flex:1;margin:0}

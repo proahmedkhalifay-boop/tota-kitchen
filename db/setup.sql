@@ -110,7 +110,9 @@ create table if not exists public.reviews (
   rating integer default 5 not null,
   comment text,
   is_approved boolean default false not null,
-  created_at timestamp with time zone default now() not null
+  created_at timestamp with time zone default now() not null,
+  image_url text,
+  is_manual boolean default false not null
 );
 
 create table if not exists public.search_logs (

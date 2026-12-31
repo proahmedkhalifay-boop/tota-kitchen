@@ -459,20 +459,202 @@
     var ok = D.reviews.filter(function (r) { return r.is_approved; });
     function row(r, approved) {
       var p = D.products.filter(function (x) { return x.id === r.product_id; })[0];
-      return '<div class="list-item"><div class="li-main"><div class="li-name">' + esc(r.name) + ' — ' + '★'.repeat(Number(r.rating) || 5) + '</div>' +
-        '<div class="li-sub">' + esc(p ? p.name : 'صنف محذوف') + ' · ' + new Date(r.created_at).toLocaleDateString('ar-EG') + '</div>' +
-        (r.comment ? '<div style="font-size:13px;color:#5C3247;margin-top:4px">' + esc(r.comment) + '</div>' : '') + '</div>' +
+      return '<div class="list-item"><div class="li-main"><div class="li-name">' + esc(r.name) + ' — ' + '★'.repeat(Number(r.rating) || 5) +
+        (r.is_manual ? ' <span class="tag-manual">من عندك</span>' : '') + '</div>' +
+        '<div class="li-sub">' + esc(p ? p.name : (r.product_id ? 'صنف محذوف' : 'من غير صنف · الرئيسية')) + ' · ' + new Date(r.created_at).toLocaleDateString('ar-EG') + '</div>' +
+        (r.comment ? '<div style="font-size:13px;color:#5C3247;margin-top:4px">' + esc(r.comment) + '</div>' : '') +
+        (r.image_url ? '<a href="' + esc(r.image_url) + '" target="_blank" rel="noopener" title="افتح الصورة بالحجم الكامل"><img class="li-shot" src="' + esc(r.image_url) + '" alt=""></a>' : '') +
+        '</div>' +
         '<div class="li-actions">' +
+        '<button class="btn-sm" data-act="rv-edit" data-id="' + r.id + '">تعديل</button>' +
         (approved ? '<button class="btn-sm' + (isHome(r.id) ? ' primary' : '') + '" data-act="home-rev" data-id="' + r.id + '">' + (isHome(r.id) ? 'في الرئيسية ✓' : 'خليه في الرئيسية') + '</button>' : '') +
         (approved ? '<button class="btn-sm" data-act="review-set" data-id="' + r.id + '" data-val="0">إخفاء</button>'
           : '<button class="btn-sm primary" data-act="review-set" data-id="' + r.id + '" data-val="1">موافقة</button>') +
         '<button class="btn-sm danger" data-act="del" data-kind="reviews" data-id="' + r.id + '">حذف</button></div></div>';
     }
-    var h = '<div class="panel"><h2>تقييمات مستنية موافقة (' + pend.length + ')</h2>' +
+    var h = addRevForm();
+    h += '<div class="panel"><h2>تقييمات مستنية موافقة (' + pend.length + ')</h2>' +
       (pend.length ? pend.map(function (r) { return row(r, false); }).join('') : '<div class="empty"><span class="big">✅</span>مفيش تقييمات مستنية.</div>') + '</div>';
     h += '<div class="panel"><h2>تقييمات ظاهرة (' + ok.length + ')</h2>' +
       (ok.length ? ok.map(function (r) { return row(r, true); }).join('') : '<div class="empty">مفيش تقييمات ظاهرة.</div>') + '</div>';
     return h;
+  }
+
+  /* ---------- إضافة رأي من عند الأدمن ---------- */
+  var RV = { blob: null, preview: null, cleared: false };
+  function addRevForm() {
+    var e = S.revEdit || {};
+    var opts = '<option value="">من غير صنف (تظهر في الرئيسية)</option>' + D.products.map(function (p) {
+      return '<option value="' + p.id + '"' + (e.product_id === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>';
+    }).join('');
+    var stars = '';
+    for (var i = 5; i >= 1; i--) {
+      stars += '<option value="' + i + '"' + ((Number(e.rating) || 5) === i ? ' selected' : '') + '>' + i + ' نجوم</option>';
+    }
+    var thumb = '';
+    var src = RV.preview || (RV.cleared ? '' : (e.image_url || ''));
+    if (src) thumb = '<img class="rv-thumb" src="' + esc(src) + '" alt=""> <button class="btn-sm danger" data-act="rv-clear-img">شيل الصورة</button>';
+    return '<div class="panel"><h2>' + (e.id ? 'تعديل رأي' : 'أضف رأي بنفسك') + '</h2>' +
+      '<div class="hint" style="margin-bottom:12px">اكتب رأي العميل زي ما قاله بالظبط، ولو معاك سكرين من المحادثة ارفعه. الصورة بتظهر في الموقع كاملة، والزائر يدوس عليها يشوفها بحجمها.</div>' +
+      '<div class="field"><label>اسم العميل</label><input id="rvName" maxlength="40" value="' + esc(e.name || '') + '"></div>' +
+      '<div class="field"><label>التقييم</label><select id="rvStars">' + stars + '</select></div>' +
+      '<div class="field"><label>الكلام</label><textarea id="rvText" rows="3" maxlength="400">' + esc(e.comment || '') + '</textarea></div>' +
+      '<div class="field"><label>الصنف (اختياري)</label><select id="rvProd">' + opts + '</select></div>' +
+      '<div class="field"><label>سكرين المحادثة (اختياري)</label>' +
+        '<input type="file" id="rvFile" accept="image/*">' +
+        '<div class="rv-thumb-box" id="rvThumbBox">' + thumb + '</div>' +
+      '</div>' +
+      '<div class="rv-form-actions">' +
+        '<button class="btn btn-primary" data-act="save-review" style="max-width:220px">' + (e.id ? 'حفظ التعديل' : 'حفظ الرأي') + '</button>' +
+        (e.id ? '<button class="btn btn-ghost" data-act="rv-cancel" style="max-width:150px">إلغاء</button>' : '') +
+      '</div></div>';
+  }
+
+  /* محرر الصورة: طمس الأرقام أو اقتطاع جزء قبل الحفظ */
+  function openRvEditor(file) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      var old = document.getElementById('rvEditor');
+      if (old) old.remove();
+      var base = document.createElement('canvas');
+      var maxW = 900;
+      var sc = Math.min(1, maxW / img.width);
+      base.width = Math.round(img.width * sc);
+      base.height = Math.round(img.height * sc);
+      var bx = base.getContext('2d');
+      bx.drawImage(img, 0, 0, base.width, base.height);
+      var viewW = Math.min(520, base.width);
+      var viewH = Math.round(base.height * viewW / base.width);
+
+      var d = document.createElement('div');
+      d.id = 'rvEditor';
+      d.className = 'rv-modal';
+      d.innerHTML = '<div class="rv-modal-in">' +
+        '<div class="rv-modal-head">ظبط الصورة قبل الحفظ</div>' +
+        '<div class="hint" style="margin:0 0 10px">' +
+        (on('review_cover_phone') ? 'لو فيه أرقام تليفون أو أسماء باينة، اسحب بإيدك على المكان واختار «طمّس المكان» عشان بيانات العميل متبانش. ' : '') +
+        'تقدر كمان تقتطع جزء معين بس.</div>' +
+        '<div class="rv-canvas-wrap" style="width:' + viewW + 'px;height:' + viewH + 'px">' +
+          '<canvas id="rvCanvas" width="' + viewW + '" height="' + viewH + '"></canvas>' +
+        '</div>' +
+        '<div class="rv-tools">' +
+          '<button class="btn-sm" data-rv="pixel">طمّس المكان</button>' +
+          '<button class="btn-sm" data-rv="crop">اقتطع للمكان ده</button>' +
+          '<button class="btn-sm" data-rv="reset">رجّع الأصل</button>' +
+        '</div>' +
+        '<div class="rv-actions">' +
+          '<button class="btn btn-primary" data-rv="use">استخدم الصورة</button>' +
+          '<button class="btn btn-ghost" data-rv="cancel">إلغاء</button>' +
+        '</div></div>';
+      document.body.appendChild(d);
+
+      var cv = d.querySelector('#rvCanvas');
+      var cx = cv.getContext('2d');
+      var sel = null, drag = null;
+      function ratio() { return base.width / cv.width; }
+      function paint() {
+        cx.clearRect(0, 0, cv.width, cv.height);
+        cx.drawImage(base, 0, 0, cv.width, cv.height);
+        if (sel) {
+          cx.save();
+          cx.strokeStyle = '#8B0F3D';
+          cx.lineWidth = 2;
+          cx.setLineDash([6, 4]);
+          cx.strokeRect(sel.x, sel.y, sel.w, sel.h);
+          cx.fillStyle = 'rgba(139,15,61,.14)';
+          cx.fillRect(sel.x, sel.y, sel.w, sel.h);
+          cx.restore();
+        }
+      }
+      function pos(ev) {
+        var r = cv.getBoundingClientRect();
+        var t = ev.touches ? ev.touches[0] : ev;
+        return { x: Math.max(0, Math.min(cv.width, t.clientX - r.left)), y: Math.max(0, Math.min(cv.height, t.clientY - r.top)) };
+      }
+      function down(ev) { ev.preventDefault(); var p = pos(ev); drag = p; sel = { x: p.x, y: p.y, w: 0, h: 0 }; paint(); }
+      function move(ev) {
+        if (!drag) return;
+        ev.preventDefault();
+        var p = pos(ev);
+        sel = { x: Math.min(drag.x, p.x), y: Math.min(drag.y, p.y), w: Math.abs(p.x - drag.x), h: Math.abs(p.y - drag.y) };
+        paint();
+      }
+      function up() { drag = null; }
+      cv.addEventListener('mousedown', down);
+      cv.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', up);
+      cv.addEventListener('touchstart', down, { passive: false });
+      cv.addEventListener('touchmove', move, { passive: false });
+      cv.addEventListener('touchend', up);
+      paint();
+
+      function selInBase() {
+        if (!sel || sel.w < 6 || sel.h < 6) return null;
+        var k = ratio();
+        return { x: Math.round(sel.x * k), y: Math.round(sel.y * k), w: Math.round(sel.w * k), h: Math.round(sel.h * k) };
+      }
+      d.addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-rv]');
+        if (!b) return;
+        var a = b.getAttribute('data-rv');
+        if (a === 'cancel') { d.remove(); URL.revokeObjectURL(url); return; }
+        if (a === 'reset') {
+          base.width = Math.round(img.width * sc);
+          base.height = Math.round(img.height * sc);
+          bx.drawImage(img, 0, 0, base.width, base.height);
+          sel = null; paint();
+          return;
+        }
+        var box = selInBase();
+        if (!box) { showToast('اسحب الأول على المكان اللي عايزه', true); return; }
+        if (a === 'pixel') {
+          var tmp = document.createElement('canvas');
+          var bs = 14;
+          tmp.width = Math.max(1, Math.round(box.w / bs));
+          tmp.height = Math.max(1, Math.round(box.h / bs));
+          tmp.getContext('2d').drawImage(base, box.x, box.y, box.w, box.h, 0, 0, tmp.width, tmp.height);
+          bx.save();
+          bx.imageSmoothingEnabled = false;
+          bx.drawImage(tmp, 0, 0, tmp.width, tmp.height, box.x, box.y, box.w, box.h);
+          bx.restore();
+          sel = null; paint();
+          showToast('تم طمس المكان ✓');
+          return;
+        }
+        if (a === 'crop') {
+          var nc = document.createElement('canvas');
+          nc.width = box.w; nc.height = box.h;
+          nc.getContext('2d').drawImage(base, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
+          base.width = box.w; base.height = box.h;
+          bx.drawImage(nc, 0, 0);
+          var nw = Math.min(520, base.width);
+          cv.width = nw; cv.height = Math.round(base.height * nw / base.width);
+          var wrap = d.querySelector('.rv-canvas-wrap');
+          wrap.style.width = cv.width + 'px';
+          wrap.style.height = cv.height + 'px';
+          sel = null; paint();
+          showToast('تم الاقتطاع ✓');
+          return;
+        }
+        if (a === 'use') {
+          base.toBlob(function (blob) {
+            if (!blob) { showToast('مشكلة في الصورة', true); return; }
+            RV.blob = blob;
+            RV.cleared = false;
+            if (RV.preview) URL.revokeObjectURL(RV.preview);
+            RV.preview = URL.createObjectURL(blob);
+            var box2 = document.getElementById('rvThumbBox');
+            if (box2) box2.innerHTML = '<img class="rv-thumb" src="' + RV.preview + '" alt=""> <button class="btn-sm danger" data-act="rv-clear-img">شيل الصورة</button>';
+            d.remove();
+            URL.revokeObjectURL(url);
+            showToast('الصورة جاهزة، دوس حفظ ✓');
+          }, 'image/jpeg', 0.9);
+        }
+      });
+    };
+    img.onerror = function () { showToast('مش عارف أقرا الصورة دي', true); URL.revokeObjectURL(url); };
+    img.src = url;
   }
 
   /* ---------- guests ---------- */
@@ -559,6 +741,8 @@
       '<label class="switch" style="margin:14px 0 8px"><input type="checkbox" id="couponOn" ' + (on('coupon_on') ? 'checked' : '') + '> بانر الكوبون في الرئيسية</label>' +
       '<div class="field"><label>نص البانر</label><input id="couponText" value="' + esc(D.settings.coupon_banner_text || '') + '" placeholder="🎁 كوبون أول طلب: TOTA10 — خصم ١٠٪"></div>' +
       '<label class="switch" style="margin:14px 0 8px"><input type="checkbox" id="homeRevOn" ' + (on('home_reviews_on') ? 'checked' : '') + '> قسم آراء العملاء في الرئيسية</label>' +
+      '<label class="switch" style="margin:6px 0"><input type="checkbox" id="manualRevOn" ' + (on('manual_reviews_on') ? 'checked' : '') + '> الآراء اللي بضيفها بنفسي تظهر في الموقع</label>' +
+      '<label class="switch" style="margin:6px 0 8px"><input type="checkbox" id="coverPhone" ' + (on('review_cover_phone') ? 'checked' : '') + '> طمس أرقام التليفون في سكرين المحادثات (تنبيه قبل الحفظ)</label>' +
       '<div class="hint">يظهر تلقائيًا أول ما يبقى فيه تقييمين موافق عليهم على الأقل. تختار أنهي تقييمات تظهر من تاب «التقييمات».</div>' +
       '<label class="switch" style="margin:14px 0 8px"><input type="checkbox" id="calcOn" ' + (on('calc_on') ? 'checked' : '') + '> حاسبة الكمية للمناسبات</label>' +
       '<div class="grid2"><div class="field"><label>حصة الفرد (بالجرام)</label><input id="calcGrams" type="number" min="50" max="500" step="10" value="' + esc(Number(D.settings.grams_per_person) || 150) + '"><div class="hint">١٥٠ جرام للفرد = حوالي ٦ أفراد لكل كيلو.</div></div>' +
@@ -770,6 +954,8 @@
         { key: 'coupon_on', value: chk('couponOn') },
         { key: 'coupon_banner_text', value: val('couponText').trim() },
         { key: 'home_reviews_on', value: chk('homeRevOn') },
+        { key: 'manual_reviews_on', value: chk('manualRevOn') },
+        { key: 'review_cover_phone', value: chk('coverPhone') },
         { key: 'calc_on', value: chk('calcOn') },
         { key: 'grams_per_person', value: String(grams) },
         { key: 'calc_default_people', value: String(Math.max(1, Math.min(500, Number(val('calcPeople')) || 20))) },
@@ -887,13 +1073,82 @@
       });
       return;
     }
+    if (act === 'rv-edit') {
+      var rid = el.getAttribute('data-id');
+      var rev = D.reviews.filter(function (r) { return r.id === rid; })[0];
+      if (!rev) return;
+      S.revEdit = rev;
+      RV = { blob: null, preview: null, cleared: false };
+      render();
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (act === 'rv-cancel') {
+      S.revEdit = null;
+      RV = { blob: null, preview: null, cleared: false };
+      render();
+      return;
+    }
+    if (act === 'rv-clear-img') {
+      RV.blob = null;
+      if (RV.preview) { URL.revokeObjectURL(RV.preview); RV.preview = null; }
+      RV.cleared = true;
+      var tb = document.getElementById('rvThumbBox');
+      if (tb) tb.innerHTML = '<div class="li-sub">مفيش صورة</div>';
+      return;
+    }
+    if (act === 'save-review') {
+      var rvName = (document.getElementById('rvName') || {}).value || '';
+      var rvText = (document.getElementById('rvText') || {}).value || '';
+      var rvStars = Number((document.getElementById('rvStars') || {}).value) || 5;
+      var rvProd = (document.getElementById('rvProd') || {}).value || null;
+      rvName = rvName.trim().slice(0, 40);
+      rvText = rvText.trim().slice(0, 400);
+      var editing = S.revEdit && S.revEdit.id;
+      var oldImg = editing ? (S.revEdit.image_url || null) : null;
+      if (!rvName) { showToast('اكتب اسم العميل الأول', true); return; }
+      if (!rvText && !RV.blob && !oldImg) { showToast('اكتب الرأي أو ارفع صورة', true); return; }
+      el.disabled = true;
+      el.textContent = 'بنحفظ…';
+      var job;
+      if (RV.blob) {
+        var f = new File([RV.blob], 'review-' + Date.now() + '.jpg', { type: RV.blob.type || 'image/jpeg' });
+        job = uploadImage(f).then(function (u) {
+          if (oldImg && oldImg !== u) removeStorage([oldImg]);
+          return u;
+        });
+      } else {
+        job = Promise.resolve(RV.cleared ? null : oldImg);
+      }
+      job.then(function (imgUrl) {
+        var payload = { name: rvName, rating: Math.max(1, Math.min(5, rvStars)), comment: rvText || null, product_id: rvProd, image_url: imgUrl || null };
+        if (editing) {
+          return sb.from('reviews').update(payload).eq('id', editing);
+        }
+        payload.is_approved = true;
+        payload.is_manual = true;
+        return sb.from('reviews').insert(payload);
+      }).then(function (res) {
+        if (res && res.error) { el.disabled = false; el.textContent = editing ? 'حفظ التعديل' : 'حفظ الرأي'; showToast('مشكلة: ' + res.error.message, true); return; }
+        showToast(editing ? 'تم تعديل الرأي ✓' : 'تم حفظ الرأي ✓');
+        S.revEdit = null;
+        RV = { blob: null, preview: null, cleared: false };
+        loadAll().then(render);
+      }).catch(function (err) {
+        el.disabled = false;
+        el.textContent = editing ? 'حفظ التعديل' : 'حفظ الرأي';
+        showToast('فشل: ' + (err && err.message ? err.message : 'حاول تاني'), true);
+      });
+      return;
+    }
     if (act === 'del') {
       var kind2 = el.getAttribute('data-kind');
       var id = el.getAttribute('data-id');
       var labels = { products: 'الصنف', categories: 'القسم', recipes: 'الوصفة', works: 'الصورة', reviews: 'التقييم', guest_works: 'العمل', discount_codes: 'الكود', design_requests: 'طلب التصميم' };
       if (!window.confirm('متأكد من حذف ' + (labels[kind2] || 'العنصر') + '؟')) return;
       var doomed = kind2 === 'works' ? (D.works.filter(function (w) { return w.id === id; })[0] || {}).image
-        : (kind2 === 'design_requests' ? (D.design.filter(function (w) { return w.id === id; })[0] || {}).image_url : null);
+        : (kind2 === 'design_requests' ? (D.design.filter(function (w) { return w.id === id; })[0] || {}).image_url
+        : (kind2 === 'reviews' ? (D.reviews.filter(function (w) { return w.id === id; })[0] || {}).image_url : null));
       sb.from(kind2).delete().eq('id', id).then(function (res) {
         if (res.error) { showToast('مشكلة في الحذف: ' + res.error.message, true); return; }
         showToast('تم الحذف');
@@ -941,6 +1196,14 @@
         });
       });
       chain.then(function () { if (status) status.textContent = 'تم رفع ' + files.length + ' صورة ✓'; t.value = ''; });
+      return;
+    }
+    if (t.id === 'rvFile') {
+      var rf = (t.files || [])[0];
+      if (!rf) return;
+      if (!/^image\//.test(rf.type)) { showToast('الملف لازم يكون صورة', true); t.value = ''; return; }
+      openRvEditor(rf);
+      t.value = '';
       return;
     }
     if (t.id === 'recipeImgInput') {
