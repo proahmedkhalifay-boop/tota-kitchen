@@ -873,8 +873,17 @@
         upMsg.textContent = 'بيتم الرفع… ' + TotaShared.arNum(pct) + '٪';
       }).then(function (imageUrl) {
         submit.textContent = 'بنبعت الطلب…';
-        return sb.from('design_requests').insert({ name: name, phone: phone, notes: notes || null, image_url: imageUrl }).then(function (res) {
-          if (res.error) throw res.error;
+        return fetch(cfg.SUPABASE_URL + '/rest/v1/design_requests', {
+          method: 'POST',
+          headers: {
+            apikey: cfg.SUPABASE_ANON_KEY,
+            Authorization: 'Bearer ' + cfg.SUPABASE_ANON_KEY,
+            'Content-Type': 'application/json',
+            Prefer: 'return=minimal'
+          },
+          body: JSON.stringify({ name: name, phone: phone, notes: notes || null, image_url: imageUrl })
+        }).then(function (res) {
+          if (!res.ok) throw new Error('insert ' + res.status);
           customDone(name);
         });
       }).catch(function () {
