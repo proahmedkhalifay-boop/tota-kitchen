@@ -402,7 +402,7 @@
     }
 
     var homeRevs = homeReviews();
-    if (homeRevs.length >= 2) {
+    if (homeRevs.length >= 1) {
       h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>آراء العملاء</h2></div>' +
         '<div class="rev-grid">' + homeRevs.map(function (r) {
           var p = state.products.filter(function (x) { return x.id === r.product_id; })[0];
