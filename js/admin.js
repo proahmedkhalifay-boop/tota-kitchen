@@ -528,7 +528,8 @@
       '<label class="switch" style="margin:14px 0 8px"><input type="checkbox" id="homeRevOn" ' + (on('home_reviews_on') ? 'checked' : '') + '> قسم آراء العملاء في الرئيسية</label>' +
       '<div class="hint">يظهر تلقائيًا أول ما يبقى فيه تقييمين موافق عليهم على الأقل. تختار أنهي تقييمات تظهر من تاب «التقييمات».</div>' +
       '<label class="switch" style="margin:14px 0 8px"><input type="checkbox" id="calcOn" ' + (on('calc_on') ? 'checked' : '') + '> حاسبة الكمية للمناسبات</label>' +
-      '<div class="field" style="max-width:260px"><label>حصة الفرد (بالجرام)</label><input id="calcGrams" type="number" min="50" max="500" step="10" value="' + esc(Number(D.settings.grams_per_person) || 150) + '"><div class="hint">١٥٠ جرام للفرد = حوالي ٦ أفراد لكل كيلو.</div></div>' +
+      '<div class="grid2"><div class="field"><label>حصة الفرد (بالجرام)</label><input id="calcGrams" type="number" min="50" max="500" step="10" value="' + esc(Number(D.settings.grams_per_person) || 150) + '"><div class="hint">١٥٠ جرام للفرد = حوالي ٦ أفراد لكل كيلو.</div></div>' +
+      '<div class="field"><label>عدد الأفراد الافتراضي</label><input id="calcPeople" type="number" min="1" max="500" value="' + esc(Number(D.settings.calc_default_people) || 20) + '"></div></div>' +
       '<label class="switch" style="margin:14px 0 8px"><input type="checkbox" id="pwaOn" ' + (on('pwa_on') ? 'checked' : '') + '> بانر «ثبّت المتجر كتطبيق»</label>' +
       '<div class="field"><label>نص البانر</label><input id="pwaText" value="' + esc(D.settings.pwa_text || DEFAULT_PWA) + '"></div>' +
       '<button class="btn btn-primary" data-act="save-shop" style="max-width:220px;margin-top:8px">حفظ إعدادات المتجر</button></div>' +
@@ -712,6 +713,7 @@
         { key: 'home_reviews_on', value: chk('homeRevOn') },
         { key: 'calc_on', value: chk('calcOn') },
         { key: 'grams_per_person', value: String(grams) },
+        { key: 'calc_default_people', value: String(Math.max(1, Math.min(500, Number(val('calcPeople')) || 20))) },
         { key: 'pwa_on', value: chk('pwaOn') },
         { key: 'pwa_text', value: val('pwaText').trim() || DEFAULT_PWA }
       ];
