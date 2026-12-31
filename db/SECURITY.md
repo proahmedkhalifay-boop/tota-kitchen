@@ -17,7 +17,8 @@
 - `site_visits`, `product_views`, `search_logs`, `discount_codes`: مفيش قراءة عامة. الكتابة بتتم عن طريق دوال `security definer` فقط.
 
 ## 3. التخزين (bucket `media`)
-- قراءة عامة للملفات.
+- قراءة الملفات نفسها عامة عن طريق الرابط العام (`/object/public/media/...`) لأن الـ bucket عام — ده مش محتاج سياسة قراءة.
+- مفيش سياسة قراءة (SELECT) للـ anon على `storage.objects` خالص، عشان محدش يقدر يعمل list لكل الملفات اللي في الـ bucket. القراءة في الجداول للمالك بس: `media_read_owner` = `to authenticated using (bucket_id = 'media' and public.is_owner())`.
 - إدخال عام مسموح في مجلد `guest/` فقط (رفع أعمال الضيوف).
 - إدخال/تعديل/حذف للمالك بس: `bucket_id = 'media' and public.is_owner()`.
 - ممنوع حذف صفوف من `storage.objects` بالـ SQL مباشرة (Supabase بيمنعها)؛ الحذف من لوحة التخزين أو Storage API.
