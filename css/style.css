@@ -601,3 +601,5 @@ a.sc-tile{display:block;text-decoration:none;color:inherit}
 .cx-ok h3{font-size:18px;color:var(--burgundy);margin:8px 0}
 .cx-ok p{font-size:13.5px;color:#6B4356;line-height:1.9;margin-bottom:14px}
 @media(min-width:760px){.cx-form{max-width:640px}.cx-ok{max-width:640px}}
+
+.cx-drop img[hidden],.cx-form [hidden]{display:none !important}
