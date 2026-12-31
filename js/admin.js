@@ -35,6 +35,7 @@
   }
   function money(n) { return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(Number(n) || 0) + ' ج.م'; }
   function showToast(msg, isErr) {
+    if (!isErr) window.__totaDirty = false;
     var old = document.querySelector('.toast');
     if (old) old.remove();
     var t = document.createElement('div');
@@ -776,6 +777,7 @@
     }
   }
 
+  root.addEventListener('input', function () { window.__totaDirty = true; });
   root.addEventListener('click', handleClick);
   root.addEventListener('change', handleChange);
   root.addEventListener('submit', handleSubmit);

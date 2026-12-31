@@ -854,6 +854,35 @@
     });
   }
 
+  /* ---------- تحديث مباشر من قاعدة البيانات ---------- */
+  var lastSync = 0;
+  function syncData() {
+    var y = window.pageYOffset || 0;
+    lastSync = Date.now();
+    loadAll().then(function () {
+      render();
+      window.scrollTo(0, y);
+    });
+  }
+  function softSync() {
+    if (Date.now() - lastSync < 6000) return;
+    var a = document.activeElement;
+    var app = document.getElementById('app');
+    if (a && app && app.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    syncData();
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) softSync(); });
+  window.addEventListener('focus', softSync);
+  setInterval(function () { if (!document.hidden) softSync(); }, 45000);
+  try {
+    sb.channel('tota-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, softSync)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'categories' }, softSync)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'works' }, softSync)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'guest_works' }, softSync)
+      .subscribe();
+  } catch (e) {}
+
   logVisit();
   render();
   loadAll().then(function () {

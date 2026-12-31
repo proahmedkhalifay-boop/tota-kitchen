@@ -111,3 +111,12 @@
   .tabs{-webkit-mask-image:linear-gradient(to left,transparent 0,#000 20px,#000 calc(100% - 20px),transparent 100%);
         mask-image:linear-gradient(to left,transparent 0,#000 20px,#000 calc(100% - 20px),transparent 100%)}
 }
+/* إشعار التحديث في لوحة التحكم */
+.build-bar{position:fixed;left:14px;right:14px;bottom:14px;z-index:80;display:flex;align-items:center;gap:10px;
+  background:#3D0A20;color:#fff;border-radius:12px;padding:11px 13px;font-size:13px;
+  box-shadow:0 14px 32px rgba(0,0,0,.28);animation:buildIn .25s ease}
+.build-bar .build-txt{flex:1;font-weight:700}
+.build-bar .build-btn{background:#fff;color:#3D0A20;border:none;border-radius:10px;padding:9px 15px;
+  font-weight:800;font-size:12.5px;cursor:pointer;font-family:inherit;white-space:nowrap}
+@keyframes buildIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(min-width:900px){.build-bar{left:auto;right:auto;inset-inline-start:18px;bottom:18px;max-width:380px}}
