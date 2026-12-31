@@ -94,6 +94,12 @@
       '<img src="assets/mark.png" alt="مطبخ توتا">' +
       '<span class="brand-txt"><span class="brand-name">مطبخ توتا</span><span class="brand-sub">حلويات بيتي ووصفات مصرية</span></span>' +
       '</a>' +
+      '<nav class="topnav" aria-label="روابط سريعة">' +
+      '<a href="#/categories">الأصناف</a>' +
+      '<a href="#/works">أعمالي</a>' +
+      '<a class="hot" href="#/showcase">اعرض شغلك ✨</a>' +
+      '<a href="#/recipes">الوصفات</a>' +
+      '</nav>' +
       '<div class="topbar-actions">' +
       '<a class="icon-btn" href="https://wa.me/' + waNum() + '" target="_blank" rel="noopener" aria-label="واتساب">💬</a>' +
       '</div></header>';
@@ -152,6 +158,10 @@
       '<p>تورت وجاتوهات وكاب كيك وحلويات شرقية وغربية — اطلب على واتساب والطلب يوصلك زي ما تحب.</p>' +
       '<div class="hero-tags"><span>🍰 طازة كل يوم</span><span>🧁 كاب كيك</span><span>🎁 بوكسات مناسبات</span></div></div>';
 
+    h += '<a class="showcase-cta" href="#/showcase"><span class="sc-ico">✨</span>' +
+      '<span class="sc-txt"><b>اعرض شغلك في مطبخ توتا</b><span>بتعملي حلويات أو أكل بيتي؟ ارفع صور شغلك وهنعرضه في المعرض باسمك — ببلاش.</span></span>' +
+      '<span class="sc-btn">ارفع صورك</span></a>';
+
     h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>الأقسام</h2>' +
       '<a class="link-more" href="#/categories">شوف الكل</a></div>';
     var shownCats = activeCats();
@@ -190,9 +200,6 @@
             (ph2 ? '<a class="btn btn-ghost" style="margin-top:8px;padding:9px;font-size:13px" href="https://wa.me/' + ph2 + '?text=' + encodeURIComponent('شفت شغلك في مطبخ توتا وعايز أطلب') + '" target="_blank" rel="noopener">كلم صاحب الشغل</a>' : '') +
             '</div></div>';
         }).join('') + '</div></section>';
-    } else {
-      h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>اعرض شغلك</h2></div>' +
-        '<a class="btn btn-ghost" href="#/showcase" style="max-width:320px">ارفع صور شغلك واعرضه هنا ↗</a></section>';
     }
 
     if (works.length) {
@@ -371,23 +378,39 @@
 
   function viewShowcase() {
     var h = header() + '<a class="back" href="#/home">→ الرئيسية</a>';
-    h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>اعرض شغلك</h2></div>' +
-      '<p style="font-size:13.5px;color:#8C6A79;line-height:1.9;margin-bottom:12px">لو انت كمان بتعمل حلويات أو أكل بيتي، ارفع صور شغلك هنا. هنراجعها وأول ما نوافق هتظهر في صفحة المتجر باسمك.</p>';
+    h += '<section class="section"><div class="showcase-hero">' +
+      '<div class="sc-ico">✨</div>' +
+      '<h1 class="sc-title">اعرض شغلك</h1>' +
+      '<p class="sc-sub">لو انت كمان بتعملي حلويات أو أكل بيتي، ارفع صور شغلك هنا. بنراجعها، وأول ما نوافق عليها تظهر في المعرض ده باسمك — وأي حد يعجبه شغلك يقدر يكلمك على واتساب.</p>' +
+      '<button class="btn sc-main-btn" data-scroll="gwSubmit">ارفع صور شغلك دلوقتي</button>' +
+      '</div></section>';
+
+    h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>معرض أعمال الضيوف</h2>' +
+      '<span class="link-more">' + state.guests.length + ' عمل</span></div>';
+    if (state.guests.length) {
+      h += '<div class="grid">' + state.guests.map(function (g) {
+        var img = (g.images && g.images[0]) || ph(g.name);
+        var ph2 = String(g.phone || '').replace(/\D/g, '');
+        if (ph2.indexOf('0') === 0) ph2 = '2' + ph2;
+        return '<div class="card"><div class="thumb"><img loading="lazy" src="' + esc(img) + '" alt="' + esc(g.name) + '"></div>' +
+          '<div class="card-body"><div class="card-name">' + esc(g.name) + '</div>' +
+          (g.caption ? '<div class="card-unit">' + esc(g.caption) + '</div>' : '') +
+          (ph2 ? '<a class="btn btn-ghost" style="margin-top:8px;padding:9px;font-size:13px" href="https://wa.me/' + ph2 + '?text=' + encodeURIComponent('شفت شغلك في مطبخ توتا وعايز أطلب') + '" target="_blank" rel="noopener">كلم صاحب الشغل</a>' : '') +
+          '</div></div>';
+      }).join('') + '</div>';
+    } else {
+      h += emptyBox('🖼️', 'لسه مفيش أعمال معروضة. كن أول واحد يعرض شغله — ارفع صورك من الفورم اللي تحت.');
+    }
+    h += '</section>';
+
+    h += '<section class="section" id="gwSubmit"><div class="section-head"><h2 class="section-title"><span class="dot"></span>ارفع شغلك</h2></div>' +
+      '<p style="font-size:13.5px;color:#8C6A79;line-height:1.9;margin-bottom:12px">اكتب اسمك ووصف قصير لشغلك، وارفع من صورة لـ ٣ صور. هنراجع الطلب وأول ما نوافق عليه هيظهر في المعرض فوق.</p>';
     h += '<form class="rv-form" id="gwForm">' +
       '<div class="field"><label>اسمك *</label><input name="name" maxlength="60" required placeholder="مثال: أم يوسف"></div>' +
       '<div class="field"><label>رقم واتساب</label><input name="phone" inputmode="tel" maxlength="20" placeholder="01xxxxxxxxx"></div>' +
       '<div class="field"><label>وصف قصير لشغلك</label><textarea name="caption" rows="3" maxlength="300" placeholder="بتعملي إيه؟ وحاجات تانية تحبي تقوليها"></textarea></div>' +
       '<div class="field"><label>صور شغلك (١ لـ ٣ صور)</label><input type="file" name="images" accept="image/*" multiple></div>' +
       '<button class="btn btn-primary" type="submit">ابعت شغلك للمراجعة</button><div id="gwMsg"></div></form></section>';
-    if (state.guests.length) {
-      h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>أعمال معروضة</h2></div><div class="grid">' +
-        state.guests.map(function (g) {
-          var img = (g.images && g.images[0]) || ph(g.name);
-          return '<div class="card"><div class="thumb"><img loading="lazy" src="' + esc(img) + '" alt="' + esc(g.name) + '"></div>' +
-            '<div class="card-body"><div class="card-name">' + esc(g.name) + '</div>' +
-            (g.caption ? '<div class="card-unit">' + esc(g.caption) + '</div>' : '') + '</div></div>';
-        }).join('') + '</div></section>';
-    }
     return h;
   }
 
@@ -426,11 +449,11 @@
     else html = viewHome();
 
     app.innerHTML = html;
-    var nav = { home: 'home', categories: 'categories', category: 'categories', product: 'categories', works: 'works', recipes: 'recipes', recipe: 'recipes', about: 'home', showcase: 'works' }[r.path] || 'home';
+    var nav = { home: 'home', categories: 'categories', category: 'categories', product: 'categories', works: 'works', recipes: 'recipes', recipe: 'recipes', about: 'home', showcase: 'showcase' }[r.path] || 'home';
     Array.prototype.forEach.call(document.querySelectorAll('.bottomnav a'), function (a) {
       a.classList.toggle('on', a.getAttribute('data-nav') === nav);
     });
-    document.title = ({ home: 'مطبخ توتا | حلويات بيتي ووصفات مصرية', recipes: 'وصفات مصرية | مطبخ توتا', works: 'آخر أعمالي | مطبخ توتا', categories: 'الأصناف | مطبخ توتا' })[r.path] || 'مطبخ توتا';
+    document.title = ({ home: 'مطبخ توتا | حلويات بيتي ووصفات مصرية', recipes: 'وصفات مصرية | مطبخ توتا', works: 'آخر أعمالي | مطبخ توتا', categories: 'الأصناف | مطبخ توتا', showcase: 'اعرض شغلك | مطبخ توتا' })[r.path] || 'مطبخ توتا';
     bind(r);
   }
 
@@ -447,6 +470,12 @@
         if (nq) { nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length); }
       });
     }
+    Array.prototype.forEach.call(document.querySelectorAll('[data-scroll]'), function (b) {
+      b.addEventListener('click', function () {
+        var el = document.getElementById(b.getAttribute('data-scroll'));
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
     if (r.path === 'showcase') {
       var gw = document.getElementById('gwForm');
       if (gw) gw.addEventListener('submit', function (e) {
