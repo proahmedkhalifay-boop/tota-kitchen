@@ -982,6 +982,30 @@
         refreshProduct(p);
       });
     });
+    /* سوايب بالصباع على الموبايل */
+    var galMain = document.querySelector('.gallery-main');
+    var galImgs = (p.images && p.images.length) ? p.images : [];
+    if (galMain && galImgs.length > 1) {
+      var gx = 0, gy = 0, swiping = false;
+      galMain.addEventListener('touchstart', function (e) {
+        if (!e.touches || !e.touches.length) return;
+        gx = e.touches[0].clientX; gy = e.touches[0].clientY; swiping = false;
+      }, { passive: true });
+      galMain.addEventListener('touchmove', function (e) {
+        if (!e.touches || !e.touches.length || !gx) return;
+        var dx = e.touches[0].clientX - gx, dy = e.touches[0].clientY - gy;
+        if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) swiping = true;
+      }, { passive: true });
+      galMain.addEventListener('touchend', function (e) {
+        if (!swiping) { gx = 0; return; }
+        var t = (e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0].clientX : gx;
+        var dx = t - gx;
+        gx = 0; swiping = false;
+        if (Math.abs(dx) < 40) return;
+        ui.gal = (ui.gal + (dx < 0 ? 1 : -1) + galImgs.length) % galImgs.length;
+        refreshProduct(p);
+      }, { passive: true });
+    }
     Array.prototype.forEach.call(document.querySelectorAll('[data-size]'), function (b) {
       b.addEventListener('click', function () { ui.size = Number(this.getAttribute('data-size')); refreshProduct(p); });
     });

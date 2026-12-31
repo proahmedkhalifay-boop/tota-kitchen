@@ -120,3 +120,15 @@
   font-weight:800;font-size:12.5px;cursor:pointer;font-family:inherit;white-space:nowrap}
 @keyframes buildIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media(min-width:900px){.build-bar{left:auto;right:auto;inset-inline-start:18px;bottom:18px;max-width:380px}}
+
+/* ===== صور الصنف: الغلاف والترتيب ===== */
+.imgs .im.cover{border:2px solid var(--burgundy)}
+.imgs .im-cover{
+  position:absolute;bottom:2px;inset-inline-start:2px;background:var(--burgundy);color:#fff;
+  font-size:9.5px;font-weight:800;border-radius:8px;padding:1px 5px;line-height:1.5
+}
+.imgs .im-tools{position:absolute;bottom:2px;inset-inline-end:2px;display:flex;gap:2px}
+.imgs .im-tools button{
+  position:static;width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,.94);
+  color:var(--burgundy);font-size:11px;font-weight:800;border:none;cursor:pointer;line-height:1
+}

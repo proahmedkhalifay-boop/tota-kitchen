@@ -203,9 +203,7 @@
       '<div class="hint" style="margin-top:6px">لو ضفت أحجام، السعر الأساسي فوق بيبقى للمقاس الأول.</div>';
     h += '<h3>الصور</h3><div class="row"><input type="file" id="imgInput" accept="image/*" multiple style="font-size:13px">' +
       '<span class="hint" id="imgStatus">أول صورة هي الصورة الرئيسية — تقدر ترفع أكتر من صورة.</span></div>' +
-      '<div class="imgs" id="imgsBox">' + imgs.map(function (src, i) {
-        return '<div class="im"><img src="' + esc(src) + '"><button data-act="rm-img" data-i="' + i + '" title="حذف">×</button></div>';
-      }).join('') + '</div>';
+      '<div class="imgs" id="imgsBox">' + imgsHTML(imgs) + '</div>';
     h += '<div class="row" style="margin-top:16px;gap:18px">' +
       '<label class="switch"><input type="checkbox" name="is_active" ' + (p.id ? (p.is_active ? 'checked' : '') : 'checked') + '> ظاهر للعميل</label>' +
       '<label class="switch"><input type="checkbox" name="is_featured" ' + (p.is_featured ? 'checked' : '') + '> صنف مميز في الرئيسية</label></div>';
@@ -629,6 +627,26 @@
     if (act === 'cancel') { S.editing = null; render(); return; }
     if (act === 'add-size') { document.getElementById('sizesBox').insertAdjacentHTML('beforeend', sizeRowHTML({})); return; }
     if (act === 'rm-size') { el.closest('.sz-row').remove(); return; }
+    if (act === 'cover-img') {
+      var ci = Number(el.getAttribute('data-i'));
+      var arr = (S.editing.data.images || []).slice();
+      var picked = arr.splice(ci, 1)[0];
+      if (picked) arr.unshift(picked);
+      S.editing.data.images = arr;
+      refreshImgs(); return;
+    }
+    if (act === 'mv-img') {
+      var mi = Number(el.getAttribute('data-i'));
+      var dir = Number(el.getAttribute('data-dir'));
+      var list = (S.editing.data.images || []).slice();
+      var to = mi + dir;
+      if (to >= 0 && to < list.length) {
+        var tmp = list[mi]; list[mi] = list[to]; list[to] = tmp;
+        S.editing.data.images = list;
+        refreshImgs();
+      }
+      return;
+    }
     if (act === 'rm-img') {
       var i = Number(el.getAttribute('data-i'));
       var gone = (S.editing.data.images || [])[i];
@@ -812,13 +830,25 @@
     }
   }
 
+  function imgsHTML(imgs) {
+    imgs = imgs || [];
+    return imgs.map(function (src, i) {
+      return '<div class="im' + (i === 0 ? ' cover' : '') + '">' +
+        '<img src="' + esc(src) + '" alt="">' +
+        (i === 0 ? '<span class="im-cover">الغلاف</span>' : '') +
+        '<button data-act="rm-img" data-i="' + i + '" title="حذف الصورة">×</button>' +
+        '<div class="im-tools">' +
+          (i > 0 ? '<button data-act="cover-img" data-i="' + i + '" title="خليها الغلاف">★</button>' : '') +
+          (i > 0 ? '<button data-act="mv-img" data-i="' + i + '" data-dir="-1" title="قدّم صورة">→</button>' : '') +
+          (i < imgs.length - 1 ? '<button data-act="mv-img" data-i="' + i + '" data-dir="1" title="أخّر صورة">←</button>' : '') +
+        '</div></div>';
+    }).join('');
+  }
+
   function refreshImgs() {
     var box = document.getElementById('imgsBox');
     if (!box) return;
-    var imgs = (S.editing.data && S.editing.data.images) || [];
-    box.innerHTML = imgs.map(function (src, i) {
-      return '<div class="im"><img src="' + esc(src) + '"><button data-act="rm-img" data-i="' + i + '" title="حذف">×</button></div>';
-    }).join('');
+    box.innerHTML = imgsHTML((S.editing.data && S.editing.data.images) || []);
   }
 
   function handleChange(e) {
