@@ -1280,7 +1280,7 @@
 
   /* ---------- start ---------- */
   window.addEventListener('hashchange', function () {
-    ui.gal = 0; ui.size = 0; ui.qty = 1; ui.servings = 0; ui.pickDate = '';
+    ui.gal = 0; ui.size = 0; ui.qty = 1; ui.servings = 0;
     window.scrollTo(0, 0);
     render();
   });
