@@ -221,9 +221,9 @@ h1,h2,h3,p{margin:0}
 
 /* recipes */
 .recipe-card{background:#fff;border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:var(--shadow-sm);display:flex;flex-direction:column}
-.recipe-card .thumb{aspect-ratio:4/3;background:var(--pink)}
-.recipe-card .thumb img{width:100%;height:100%;object-fit:cover}
-.recipe-body{padding:12px 14px 14px}
+.recipe-card .thumb{aspect-ratio:4/3;background:var(--pink);flex:1 1 auto;min-height:130px;overflow:hidden}
+.recipe-card .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.recipe-body{padding:12px 14px 14px;flex:0 0 auto}
 .recipe-title{font-size:15px;font-weight:800;color:var(--ink);line-height:1.4}
 .recipe-meta{display:flex;gap:10px;font-size:11.5px;color:var(--muted);margin-top:6px;flex-wrap:wrap}
 .recipe-detail{background:#fff;border:1px solid var(--line);border-radius:24px;padding:18px;box-shadow:var(--shadow);margin-top:14px}
@@ -342,8 +342,8 @@ body.theme-showcase .notice.err{background:#FDECEC;border:1px solid #F3C6C6;colo
 .sc-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 @media(min-width:760px){.sc-grid{grid-template-columns:repeat(3,1fr)}}
 .sc-tile{background:#fff;border:1px solid var(--sc-sand);border-radius:18px;overflow:hidden;
-  box-shadow:0 6px 18px rgba(11,59,54,.06)}
-.sc-tile img{width:100%;aspect-ratio:1/1;object-fit:cover}
+  box-shadow:0 6px 18px rgba(11,59,54,.06);display:flex;flex-direction:column}
+.sc-tile img{width:100%;height:100%;min-height:120px;aspect-ratio:1/1;object-fit:cover;display:block}
 .sc-tile-body{padding:10px 12px 13px}
 .sc-tile-name{font-size:13.5px;font-weight:700;color:var(--sc-deep)}
 .sc-tile-cap{font-size:11.5px;color:var(--sc-muted);margin-top:3px;line-height:1.65}
@@ -410,7 +410,7 @@ a.sc-item-name{text-decoration:none;color:inherit}
   background:#F1F7F5;border:1px solid #D6E6E1;padding:10px 14px;border-radius:999px}
 
 a.sc-tile{display:block;text-decoration:none;color:inherit}
-.sc-tile-media{position:relative}
+.sc-tile-media{position:relative;flex:1 1 auto;min-height:120px;overflow:hidden}
 .sc-tile-more{position:absolute;inset-block-start:8px;inset-inline-start:8px;background:rgba(11,59,54,.82);
   color:#F7F1E4;font-size:10.5px;font-weight:700;padding:4px 9px;border-radius:999px}
 
