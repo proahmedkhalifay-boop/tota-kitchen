@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
   var state = { categories: [], products: [], works: [], recipes: [], ready: false, error: null, search: '' };
-  var ui = { gal: 0, size: 0, qty: 1, servings: 4 };
+  var ui = { gal: 0, size: 0, qty: 1, servings: 0 };
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
