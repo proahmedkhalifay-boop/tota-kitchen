@@ -1031,15 +1031,6 @@
         x.fillStyle = '#F6C6DC';
         x.fillRect(0, 0, W, panelY);
       }
-      if (logo) {
-        x.save();
-        x.beginPath();
-        x.arc(W - 110, panelY + 70, 52, 0, Math.PI * 2);
-        x.closePath();
-        x.clip();
-        x.drawImage(logo, W - 162, panelY + 18, 104, 104);
-        x.restore();
-      }
       return new Promise(function (res) {
         x.fillStyle = '#FFFFFF';
         x.fillRect(0, panelY, W, H - panelY);
@@ -1074,6 +1065,15 @@
         x.fillStyle = '#8B0F3D';
         x.font = '700 26px Cairo, Arial, sans-serif';
         x.fillText('tota-kitchen', 70, H - 22);
+        if (logo) {
+          x.save();
+          x.beginPath();
+          x.arc(W - 120, panelY + 92, 56, 0, Math.PI * 2);
+          x.closePath();
+          x.clip();
+          x.drawImage(logo, W - 176, panelY + 36, 112, 112);
+          x.restore();
+        }
         cv.toBlob(function (b) { res(b); }, 'image/png', 0.95);
       });
     });
