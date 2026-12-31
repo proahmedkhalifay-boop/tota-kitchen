@@ -421,7 +421,7 @@
         '<button class="btn btn-wa" id="orderBtn" disabled style="opacity:.55;cursor:not-allowed">غير متوفر</button>';
     } else {
       if (st !== null && st <= 3) h += '<div class="stock-low">آخر ' + st + ' قطع متاحة</div>';
-      h += '<a class="btn btn-wa" id="orderBtn" href="' + esc(orderHrefFor(p)) + '" target="_blank" rel="noopener">اطلب على واتساب</a>' +
+      h += '<a class="btn btn-wa" id="orderBtn" href="' + esc(orderHrefFor(p)) + '">اطلب على واتساب</a>' +
         '<button class="btn btn-ghost" id="addCartBtn" style="margin-top:10px">أضف للسلة 🛒</button>' +
         '<div id="addCartMsg" class="add-cart-msg" role="status" aria-live="polite"></div>';
     }
@@ -653,7 +653,7 @@
     }
     h += '<div class="cart-total"><span>الإجمالي</span><b>' + money(cartTotal(items)) + '</b></div>';
     h += cartDateBlock();
-    h += '<a class="btn btn-wa" id="cartSend" style="margin-top:14px" href="' + esc(cartHref()) + '" target="_blank" rel="noopener">ابعت الطلب على واتساب</a>';
+    h += '<a class="btn btn-wa" id="cartSend" style="margin-top:14px" href="' + esc(cartHref()) + '">ابعت الطلب على واتساب</a>';
     h += '<div id="cartMsg" role="status" aria-live="polite"></div>';
     h += '<a class="back" href="#/categories" style="display:inline-block;margin-top:14px">→ كمّل تسوق</a></section>';
     return h;
@@ -708,6 +708,7 @@
 
     app.innerHTML = html;
     TotaShared.enhanceDates(app);
+    tuneWaTargets();
     syncCartBadge();
     document.body.classList.toggle('theme-showcase', r.path === 'showcase');
     var nav = { home: 'home', categories: 'categories', category: 'categories', product: 'categories', works: 'works', recipes: 'recipes', recipe: 'recipes', about: 'home', showcase: 'showcase', cart: 'categories' }[r.path] || 'home';
@@ -1158,7 +1159,15 @@
     window.open(wa, '_blank');
   }
 
+  function tuneWaTargets() {
+    Array.prototype.forEach.call(document.querySelectorAll('#orderBtn,#cartSend'), function (a) {
+      if (a.tagName !== 'A') return;
+      if (isPhone()) a.removeAttribute('target');
+      else { a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener'); }
+    });
+  }
   function refreshSendLinks() {
+    tuneWaTargets();
     var a = document.getElementById('orderBtn');
     var r = currentRoute();
     if (a && a.tagName === 'A' && r.path === 'product') {
