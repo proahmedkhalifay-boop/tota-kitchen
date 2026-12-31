@@ -1019,46 +1019,6 @@
     x.fillStyle = '#FDF7F1';
     x.fillRect(0, 0, W, H);
     var imgs = (p.images && p.images.length) ? p.images : [];
-    var drawRest = function () {
-      x.fillStyle = '#FFFFFF';
-      x.fillRect(0, panelY, W, H - panelY);
-      x.fillStyle = '#8B0F3D';
-      x.fillRect(0, panelY, W, 8);
-      x.direction = 'rtl';
-      x.textAlign = 'right';
-      x.fillStyle = '#3D0A20';
-      x.font = '800 62px Cairo, Arial, sans-serif';
-      var name = String(p.name || '').slice(0, 40);
-      x.fillText(name, W - 70, panelY + 130);
-      x.font = '600 38px Cairo, Arial, sans-serif';
-      x.fillStyle = '#8C6A79';
-      x.fillText((p.unit ? 'السعر / ' + p.unit : 'السعر'), W - 70, panelY + 195);
-      x.font = '800 76px Cairo, Arial, sans-serif';
-      x.fillStyle = '#B5164E';
-      x.fillText(money(price), W - 70, panelY + 290);
-      if (d) {
-        x.font = '700 34px Cairo, Arial, sans-serif';
-        x.fillStyle = '#8C6A79';
-        x.fillText('بدل ' + money(d.base) + ' — خصم ' + d.pct + '%', W - 70, panelY + 345);
-      }
-      x.font = '700 36px Cairo, Arial, sans-serif';
-      x.fillStyle = '#3D0A20';
-      x.fillText('مطبخ توتا — حلويات بيتي', W - 70, H - 175);
-      x.font = '600 32px Cairo, Arial, sans-serif';
-      x.fillStyle = '#8C6A79';
-      x.fillText('اطلب على واتساب: 01142307953', W - 70, H - 115);
-      x.textAlign = 'left';
-      x.direction = 'ltr';
-      x.fillStyle = '#FDEAF3';
-      x.fillRect(0, H - 60, W, 60);
-      x.fillStyle = '#8B0F3D';
-      x.font = '700 28px Cairo, Arial, sans-serif';
-      x.fillText('tota-kitchen', 70, H - 22);
-      resolveCard(cv);
-    };
-    function resolveCard(canvas) {
-      return new Promise(function (res) { canvas.toBlob(function (b) { res(b); }, 'image/png', 0.95); });
-    }
     var jobs = [loadImg('assets/mark.png').catch(function () { return null; })];
     if (imgs.length) jobs.push(loadImg(absUrl(imgs[0])).catch(function () { return null; }));
     return Promise.all(jobs).then(function (loaded) {
