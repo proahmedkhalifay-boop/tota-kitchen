@@ -27,8 +27,9 @@
 <meta name="apple-mobile-web-app-title" content="مطبخ توتا">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=202701010016">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet"></noscript>
+<link rel="stylesheet" href="css/style.css?v=202701010034">
 </head>
 <body>
 <div id="app" class="app-shell">
@@ -47,11 +48,59 @@
   <a href="#/showcase" data-nav="showcase"><span class="nav-ico">✨</span><span>اعرض شغلك</span></a>
   <a href="#/recipes" data-nav="recipes"><span class="nav-ico">📖</span><span>الوصفات</span></a>
 </nav>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/config.js?v=202701010016"></script>
-<script src="js/shared.js?v=202701010016"></script>
-  <script src="js/update.js?v=202701010016"></script>
-<script src="js/demo.js?v=202701010016"></script>
-<script src="js/app.js?v=202701010016"></script>
+<script>
+/* حماية الشاشة: لو الصفحة مفتحتش في ٩ ثواني، أو حصل خطأ في السكربتات،
+   بنطلع رسالة عربية وزرار «حاول تاني» — ممنوع الشاشة تفضل معلّقة على «لحظة واحدة…» */
+(function () {
+  var TIMEOUT = 9000;
+  function host() { return document.getElementById('app') || document.getElementById('admin'); }
+  window.__totaBootOk = function () {
+    window.__totaBooted = true;
+    if (window.__totaBootTimer) clearTimeout(window.__totaBootTimer);
+  };
+  window.__totaBootFail = function (msg) {
+    window.__totaBootOk();
+    var el = host();
+    if (!el) return;
+    el.innerHTML = '<div class="boot boot-fail">' +
+      '<img src="assets/logo.png" alt="مطبخ توتا" class="boot-logo">' +
+      '<div class="boot-title">الصفحة مش عايزة تفتح</div>' +
+      '<p class="boot-msg">' + (msg || 'اتأكد من اتصال النت وجرب تاني.') + '</p>' +
+      '<button type="button" class="btn-primary boot-retry" id="bootRetry">حاول تاني</button>' +
+      '</div>';
+    var b = document.getElementById('bootRetry');
+    if (b) b.addEventListener('click', function () { window.__totaRetry(b); });
+  };
+  window.__totaRetry = function (btn) {
+    if (btn) { btn.disabled = true; btn.textContent = 'بنحاول تاني…'; }
+    var jobs = [];
+    try {
+      if (window.caches && caches.keys) jobs.push(caches.keys().then(function (ks) {
+        return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+      }));
+    } catch (e) {}
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) jobs.push(
+        navigator.serviceWorker.getRegistration().then(function (r) { return r && r.unregister(); })
+      );
+    } catch (e) {}
+    var go = function () { location.replace(location.pathname + '?t=' + Date.now() + (location.hash || '')); };
+    Promise.race([Promise.all(jobs).catch(function () {}), new Promise(function (r) { setTimeout(r, 2500); })]).then(go, go);
+  };
+  window.__totaBootTimer = setTimeout(function () {
+    if (!window.__totaBooted) window.__totaBootFail('الموقع خد وقت طويل في التحميل. اتأكد من النت وجرب تاني.');
+  }, TIMEOUT);
+  window.addEventListener('error', function () {
+    if (!window.__totaBooted) window.__totaBootFail('حصل خطأ في تحميل الصفحة. جرب تحدّثها.');
+  });
+})();
+</script>
+<noscript><div class="boot"><div class="boot-title">محتاج تفعّل الجافاسكريبت في المتصفح عشان المتجر يفتح.</div></div></noscript>
+<script src="js/vendor/supabase.js?v=202701010034"></script>
+<script src="js/config.js?v=202701010034"></script>
+<script src="js/shared.js?v=202701010034"></script>
+  <script src="js/update.js?v=202701010034"></script>
+<script src="js/demo.js?v=202701010034"></script>
+<script src="js/app.js?v=202701010034"></script>
 </body>
 </html>
