@@ -24,7 +24,15 @@
   function apply() {
     if (isAdmin && window.__totaDirty &&
         !window.confirm('فيه تعديلات مش محفوظة. لو حدّثت الصفحة هتضيع. تحب تكمل؟')) return;
-    var done = function () { location.reload(); };
+    var btn = document.querySelector('.build-btn');
+    if (btn) { btn.disabled = true; btn.textContent = 'بنحدّث…'; }
+    /* إعادة التحميل العادية بترجع نفس الملفات القديمة من كاش المتصفح (جيت هب بيخزّن الملفات
+       دقايق)، فالنسخة القديمة تفضل شغالة والشريط يفضل ظاهر. الحل: نفتح الصفحة بمسار جديد
+       (?t=) عشان الـHTML والملفات اللي جواه تتجاب طازة من الشبكة. */
+    var done = function () {
+      var u = location.pathname + '?t=' + Date.now() + (location.hash || '');
+      location.replace(u);
+    };
     var jobs = [];
     if ('caches' in window) {
       jobs.push(caches.keys().then(function (keys) {
@@ -33,10 +41,13 @@
     }
     if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
       jobs.push(navigator.serviceWorker.getRegistration().then(function (reg) {
-        return reg && reg.update();
+        return reg && reg.unregister();
       }).catch(function () {}));
     }
-    Promise.all(jobs).then(done, done);
+    Promise.race([
+      Promise.all(jobs).catch(function () {}),
+      new Promise(function (r) { setTimeout(r, 2000); })
+    ]).then(done, done);
   }
   function check() {
     if (!running) return;
@@ -46,7 +57,7 @@
         if (!d || !d.build) return;
         var latest = String(d.build);
         if (latest > running) show();
-        else if (latest === running) hide();
+        else hide();
       })
       .catch(function () {});
   }
