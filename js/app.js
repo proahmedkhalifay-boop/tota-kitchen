@@ -1318,6 +1318,52 @@
       im.src = src;
     });
   }
+  /* ---------- كارت مشاركة بصورة ---------- */
+  function cardRoundRect(x, X, Y, w, h, r) {
+    x.beginPath();
+    if (x.roundRect) { x.roundRect(X, Y, w, h, r); return; }
+    x.moveTo(X + r, Y);
+    x.arcTo(X + w, Y, X + w, Y + h, r);
+    x.arcTo(X + w, Y + h, X, Y + h, r);
+    x.arcTo(X, Y + h, X, Y, r);
+    x.arcTo(X, Y, X + w, Y, r);
+    x.closePath();
+  }
+  function cardDots(x, X, Y, w, h, r, color, alpha, gap, rad) {
+    x.save();
+    cardRoundRect(x, X, Y, w, h, r);
+    x.clip();
+    x.globalAlpha = alpha;
+    x.fillStyle = color;
+    for (var yy = Y + 14, row = 0; yy < Y + h + 14; yy += gap, row++) {
+      for (var xx = X + (row % 2 ? gap / 2 : 8); xx < X + w + 14; xx += gap) {
+        x.beginPath();
+        x.arc(xx, yy, rad, 0, Math.PI * 2);
+        x.fill();
+      }
+    }
+    x.restore();
+  }
+  function cardWrap(x, text, maxW, font) {
+    x.font = font;
+    var words = String(text == null ? '' : text).split(/\s+/).filter(Boolean);
+    var lines = [], cur = '';
+    words.forEach(function (wd) {
+      var t = cur ? cur + ' ' + wd : wd;
+      if (x.measureText(t).width <= maxW || !cur) { cur = t; return; }
+      lines.push(cur);
+      cur = wd;
+    });
+    if (cur) lines.push(cur);
+    return lines.length ? lines : [''];
+  }
+  function cardEllipsis(x, text, maxW, font) {
+    x.font = font;
+    var t = String(text || '');
+    if (x.measureText(t).width <= maxW) return t;
+    while (t.length > 1 && x.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+    return t + '…';
+  }
   function buildShareCard(p) {
     var W = 1080, H = 1350;
     var cv = document.createElement('canvas');
@@ -1325,64 +1371,192 @@
     var x = cv.getContext('2d');
     var d = discountOf(p);
     var price = d ? d.now : Number(p.price) || 0;
-    var panelY = 720;
-    x.fillStyle = '#FDF7F1';
-    x.fillRect(0, 0, W, H);
     var imgs = (p.images && p.images.length) ? p.images : [];
-    var jobs = [loadImg('assets/mark.png').catch(function () { return null; })];
+    var BURG = '#8B0F3D', INK = '#3D0A20', MUTED = '#8C6A79', HOT = '#B5164E';
+    var F = 'Cairo, "Segoe UI", Arial, sans-serif';
+
+    var jobs = [
+      loadImg('assets/mark.png').catch(function () { return null; }),
+      loadImg('assets/logo.png').catch(function () { return null; })
+    ];
     if (imgs.length) jobs.push(loadImg(absUrl(imgs[0])).catch(function () { return null; }));
+
     return Promise.all(jobs).then(function (loaded) {
-      var logo = loaded[0], photo = loaded[1];
-      if (photo) {
-        var scale = Math.max(W / photo.width, panelY / photo.height);
-        var dw = photo.width * scale, dh = photo.height * scale;
-        x.drawImage(photo, (W - dw) / 2, (panelY - dh) / 2, dw, dh);
-      } else {
-        x.fillStyle = '#F6C6DC';
-        x.fillRect(0, 0, W, panelY);
-      }
-      return new Promise(function (res) {
-        x.fillStyle = '#FFFFFF';
-        x.fillRect(0, panelY, W, H - panelY);
-        x.fillStyle = '#8B0F3D';
-        x.fillRect(0, panelY, W, 8);
-        x.direction = 'rtl';
-        x.textAlign = 'right';
-        x.fillStyle = '#3D0A20';
-        x.font = '800 62px Cairo, Arial, sans-serif';
-        x.fillText(String(p.name || '').slice(0, 40), W - 200, panelY + 130);
-        x.font = '600 36px Cairo, Arial, sans-serif';
-        x.fillStyle = '#8C6A79';
-        x.fillText(p.unit ? 'السعر / ' + p.unit : 'السعر', W - 200, panelY + 192);
-        x.font = '800 74px Cairo, Arial, sans-serif';
-        x.fillStyle = '#B5164E';
-        x.fillText(money(price), W - 200, panelY + 285);
-        if (d) {
-          x.font = '700 32px Cairo, Arial, sans-serif';
-          x.fillStyle = '#8C6A79';
-          x.fillText('بدل ' + money(d.base) + ' — خصم ' + d.pct + '%', W - 200, panelY + 338);
-        }
-        x.font = '700 36px Cairo, Arial, sans-serif';
-        x.fillStyle = '#3D0A20';
-        x.fillText('مطبخ توتا — حلويات بيتي ووصفات مصرية', W - 70, H - 175);
-        x.font = '600 32px Cairo, Arial, sans-serif';
-        x.fillStyle = '#8C6A79';
-        x.fillText('اطلب على واتساب: 01142307953', W - 70, H - 115);
-        x.strokeStyle = '#F3D3E1';
-        x.lineWidth = 3;
-        x.beginPath();
-        x.moveTo(70, H - 215);
-        x.lineTo(W - 70, H - 215);
-        x.stroke();
-        if (logo) {
-          x.save();
+      var mark = loaded[0], logo = loaded[1], photo = loaded[2] || null;
+      var fonts = (document.fonts && document.fonts.load) ? Promise.all([
+        document.fonts.load('800 66px Cairo', 'مطبخ توتا'),
+        document.fonts.load('900 96px Cairo', '٠١٢٣٤٥٦٧٨٩'),
+        document.fonts.load('600 28px Cairo', 'مطبخ توتا')
+      ]).catch(function () { }) : Promise.resolve();
+      return fonts.then(function () { return { mark: mark, logo: logo, photo: photo }; });
+    }).then(function (L) {
+      var mark = L.mark, logo = L.logo, photo = L.photo;
+
+      /* الخلفية: تدرّج كريمي + بقع وردية + نقش نقط */
+      var bg = x.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#FFFBFD');
+      bg.addColorStop(0.55, '#FDF1F7');
+      bg.addColorStop(1, '#FBE6F0');
+      x.fillStyle = bg;
+      x.fillRect(0, 0, W, H);
+      var blob1 = x.createRadialGradient(W, 0, 0, W, 0, 640);
+      blob1.addColorStop(0, 'rgba(251,217,232,.9)');
+      blob1.addColorStop(1, 'rgba(251,217,232,0)');
+      x.fillStyle = blob1;
+      x.fillRect(0, 0, W, 720);
+      var blob2 = x.createRadialGradient(0, H, 0, 0, H, 600);
+      blob2.addColorStop(0, 'rgba(250,214,230,.9)');
+      blob2.addColorStop(1, 'rgba(250,214,230,0)');
+      x.fillStyle = blob2;
+      x.fillRect(0, H - 680, W, 680);
+      x.save();
+      x.globalAlpha = 0.45;
+      x.fillStyle = '#F5C9DC';
+      for (var yy = 0, row = 0; yy < H + 52; yy += 52, row++) {
+        for (var xx = (row % 2 ? 26 : 0); xx < W + 52; xx += 52) {
           x.beginPath();
-          x.arc(W - 120, panelY + 92, 56, 0, Math.PI * 2);
-          x.closePath();
-          x.clip();
-          x.drawImage(logo, W - 176, panelY + 36, 112, 112);
-          x.restore();
+          x.arc(xx, yy, 3.4, 0, Math.PI * 2);
+          x.fill();
         }
+      }
+      x.restore();
+
+      /* الترويسة: اللوجو + اسم المحل */
+      var lr = 56, lcx = W - 70 - lr, lcy = 108;
+      x.save();
+      x.beginPath();
+      x.arc(lcx, lcy, lr + 7, 0, Math.PI * 2);
+      x.fillStyle = '#fff';
+      x.fill();
+      x.beginPath();
+      x.arc(lcx, lcy, lr, 0, Math.PI * 2);
+      x.clip();
+      if (mark) x.drawImage(mark, lcx - lr, lcy - lr, lr * 2, lr * 2);
+      else { x.fillStyle = BURG; x.fillRect(lcx - lr, lcy - lr, lr * 2, lr * 2); }
+      x.restore();
+      x.direction = 'rtl';
+      x.textAlign = 'right';
+      var headX = lcx - lr - 24;
+      x.fillStyle = BURG;
+      x.font = '800 46px ' + F;
+      x.fillText('مطبخ توتا', headX, 96);
+      x.fillStyle = MUTED;
+      x.font = '600 26px ' + F;
+      x.fillText('حلويات بيتي ووصفات مصرية', headX, 142);
+
+      /* مكان صورة الصنف */
+      var FX = 70, FY = 196, FW = W - 140, FH = 596;
+      x.save();
+      x.shadowColor = 'rgba(139,15,61,.20)';
+      x.shadowBlur = 42;
+      x.shadowOffsetY = 16;
+      x.fillStyle = '#fff';
+      cardRoundRect(x, FX, FY, FW, FH, 40);
+      x.fill();
+      x.restore();
+      var ix = FX + 14, iy = FY + 14, iw = FW - 28, ih = FH - 28, ir = 28;
+      x.save();
+      cardRoundRect(x, ix, iy, iw, ih, ir);
+      x.clip();
+      if (photo) {
+        var sc = Math.max(iw / photo.width, ih / photo.height);
+        var dw = photo.width * sc, dh = photo.height * sc;
+        x.drawImage(photo, ix + (iw - dw) / 2, iy + (ih - dh) / 2, dw, dh);
+      } else {
+        var pg = x.createLinearGradient(ix, iy, ix, iy + ih);
+        pg.addColorStop(0, '#FBE0EC');
+        pg.addColorStop(1, '#FFF7FA');
+        x.fillStyle = pg;
+        x.fillRect(ix, iy, iw, ih);
+        cardDots(x, ix, iy, iw, ih, 0, '#EFB4CE', 0.55, 52, 5);
+        var wm = logo || mark;
+        if (wm) {
+          var ws = 290;
+          x.globalAlpha = 0.95;
+          x.drawImage(wm, ix + iw / 2 - ws / 2, iy + ih / 2 - ws / 2 - 26, ws, ws);
+          x.globalAlpha = 1;
+        }
+        x.direction = 'rtl';
+        x.textAlign = 'center';
+        x.fillStyle = BURG;
+        x.font = '800 44px ' + F;
+        x.fillText('مطبخ توتا', ix + iw / 2, iy + ih / 2 + 196);
+        x.fillStyle = '#A9748C';
+        x.font = '600 28px ' + F;
+        x.fillText('حلويات بيتي على ذوقك', ix + iw / 2, iy + ih / 2 + 242);
+      }
+      x.restore();
+
+      /* بطاقة الاسم والسعر */
+      var CY = 826, CH = 336, padX = 46;
+      x.save();
+      x.shadowColor = 'rgba(139,15,61,.14)';
+      x.shadowBlur = 34;
+      x.shadowOffsetY = 12;
+      x.fillStyle = '#fff';
+      cardRoundRect(x, FX, CY, FW, CH, 36);
+      x.fill();
+      x.restore();
+      var rightX = W - 70 - padX, leftX = 70 + padX;
+      var nameFont = '800 66px ' + F;
+      var nameLines = cardWrap(x, p.name, FW - padX * 2, nameFont).slice(0, 2);
+      nameLines[nameLines.length - 1] = cardEllipsis(x, nameLines[nameLines.length - 1], FW - padX * 2, nameFont);
+      x.direction = 'rtl';
+      x.textAlign = 'right';
+      x.fillStyle = INK;
+      x.font = nameFont;
+      var nameY = nameLines.length > 1 ? CY + 92 : CY + 120;
+      nameLines.forEach(function (ln, i) { x.fillText(ln, rightX, nameY + i * 76); });
+
+      if (d) {
+        x.save();
+        x.fillStyle = BURG;
+        cardRoundRect(x, leftX, CY + 46, 196, 62, 31);
+        x.fill();
+        x.fillStyle = '#fff';
+        x.font = '800 30px ' + F;
+        x.direction = 'rtl';
+        x.textAlign = 'center';
+        x.fillText('خصم ' + d.pct + '%', leftX + 98, CY + 88);
+        x.restore();
+        x.fillStyle = MUTED;
+        x.font = '600 30px ' + F;
+        x.direction = 'rtl';
+        x.textAlign = 'left';
+        x.fillText('بدل ' + money(d.base), leftX, CY + CH - 56);
+      }
+
+      x.direction = 'rtl';
+      x.textAlign = 'right';
+      x.fillStyle = HOT;
+      x.font = '900 96px ' + F;
+      x.fillText(money(price), rightX, CY + CH - 52);
+
+      x.fillStyle = MUTED;
+      x.font = '600 30px ' + F;
+      x.textAlign = 'left';
+      x.fillText(p.unit ? 'السعر / ' + p.unit : 'السعر', leftX, CY + CH - 152);
+
+      /* زر واتساب + سطر المحل */
+      var pillW = 720, pillH = 96, pillX = (W - pillW) / 2, pillY = 1202;
+      x.save();
+      x.shadowColor = 'rgba(139,15,61,.28)';
+      x.shadowBlur = 26;
+      x.shadowOffsetY = 10;
+      x.fillStyle = BURG;
+      cardRoundRect(x, pillX, pillY, pillW, pillH, 48);
+      x.fill();
+      x.restore();
+      x.fillStyle = '#fff';
+      x.font = '800 38px ' + F;
+      x.direction = 'rtl';
+      x.textAlign = 'center';
+      x.fillText('اطلب على واتساب 01142307953', W / 2, pillY + 63);
+      x.fillStyle = MUTED;
+      x.font = '600 28px ' + F;
+      x.fillText('مطبخ توتا — حلويات بيتي ووصفات مصرية', W / 2, 1338);
+
+      return new Promise(function (res) {
         cv.toBlob(function (b) { res(b); }, 'image/png', 0.95);
       });
     });
