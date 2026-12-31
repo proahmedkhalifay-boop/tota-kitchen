@@ -153,6 +153,7 @@
     try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch (e) {}
   }
   function cartCount() { return cart.reduce(function (a, it) { return a + (Number(it.qty) || 1); }, 0); }
+  var lastCartN = -1;
   function sizesOf(p) {
     return Array.isArray(p.sizes) ? p.sizes.filter(function (x) { return x && (x.label || x.price); }) : [];
   }
@@ -193,10 +194,41 @@
   }
   function syncCartBadge() {
     var b = document.getElementById('cartBadge');
-    if (!b) return;
     var n = cartCount();
-    b.textContent = n;
-    b.style.display = n ? 'grid' : 'none';
+    if (b) {
+      b.textContent = n;
+      b.style.display = n ? 'grid' : 'none';
+    }
+    if (lastCartN >= 0 && n > lastCartN) {
+      var btn = document.querySelector('.cart-btn');
+      if (btn) { btn.classList.remove('bump'); void btn.offsetWidth; btn.classList.add('bump'); }
+      if (b) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
+    }
+    lastCartN = n;
+  }
+
+  /* ---------- حركات: دخول الكروت عند النزول ---------- */
+  function revealInit() {
+    var nodes = document.querySelectorAll('.card,.cat-card,.recipe-card,.panel,.hero');
+    if (!nodes.length) return;
+    if (!('IntersectionObserver' in window)) return;
+    var vh = window.innerHeight || 800;
+    var list = [];
+    Array.prototype.forEach.call(nodes, function (el) {
+      if (el.getBoundingClientRect().top < vh * 0.92) return; // اللي في الشاشة يفضل زي ما هو
+      el.classList.add('reveal');
+      list.push(el);
+    });
+    if (!list.length) return;
+    list.forEach(function (el, i) { el.style.transitionDelay = (i % 4) * 55 + 'ms'; });
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    list.forEach(function (el) { io.observe(el); });
+    /* أمان: أي حاجة لسه مخفية بعد ثانيتين تظهر */
+    setTimeout(function () { list.forEach(function (el) { el.classList.add('in'); }); }, 2200);
   }
 
   /* ---------- shared bits ---------- */
@@ -725,7 +757,13 @@
     var r = currentRoute();
     var html = '';
     if (!state.ready) {
-      html = '<div class="boot"><img src="assets/logo.png" alt="" class="boot-logo"><div class="boot-text">لحظة واحدة…</div></div>';
+      html = '<div class="boot-skel">' +
+        '<div class="skel skel-line"></div>' +
+        '<div class="skel skel-hero"></div>' +
+        '<div class="skel-grid">' +
+        '<div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div>' +
+        '</div>' +
+        '<div class="skel-note">بنجهز المنيو…</div></div>';
     } else if (r.path === 'category') html = viewCategory(r.id);
     else if (r.path === 'product') html = viewProduct(r.id);
     else if (r.path === 'categories') html = viewCategories();
@@ -749,6 +787,7 @@
       a.classList.toggle('on', on);
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
+    revealInit();
     document.title = ({ home: 'مطبخ توتا | حلويات بيتي ووصفات مصرية', recipes: 'وصفات مصرية | مطبخ توتا', works: 'آخر أعمالي | مطبخ توتا', categories: 'الأصناف | مطبخ توتا', showcase: 'اعرض شغلك | مطبخ توتا', cart: 'سلة الطلب | مطبخ توتا' })[r.path] || 'مطبخ توتا';
     if (r.path === 'showcase' && r.id === 'w') document.title = 'شغل في معرض مطبخ توتا | مطبخ توتا';
     bind(r);
@@ -1291,7 +1330,13 @@
       b.classList.toggle('on', Number(b.getAttribute('data-size')) === ui.size);
     });
     var q = document.getElementById('qtyVal'); if (q) q.textContent = ui.qty;
-    var pr = document.getElementById('pdPrice'); if (pr) pr.textContent = money(unitPrice);
+    var pr = document.getElementById('pdPrice');
+    if (pr) {
+      if (pr.textContent !== money(unitPrice)) {
+        pr.textContent = money(unitPrice);
+        pr.classList.remove('price-in'); void pr.offsetWidth; pr.classList.add('price-in');
+      }
+    }
     var un = document.getElementById('pdUnit'); if (un) un.textContent = unit + (sizes.length ? '' : ' — السعر للوحدة');
     var tt = document.getElementById('pdTotal'); if (tt) tt.textContent = money(unitPrice * ui.qty);
     var co = document.getElementById('calcOut'), cp = document.getElementById('calcPeople');
