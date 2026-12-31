@@ -2,7 +2,7 @@
    الكود (js/css) والصفحات: الشبكة الأول عشان أي تعديل جديد يوصل فورًا، والكاش بس لو النت وقع.
    الصور والخطوط: الكاش الأول (اللينك بيتغير مع ?v= كل بناء).
    أي حاجة من Supabase أو build.json: شبكة على طول، من غير كاش. */
-var CACHE = 'tota-202701010041';
+var CACHE = 'tota-202701010047';
 var ASSETS = [
   './', 'index.html', 'admin.html', 'css/style.css', 'css/admin.css',
   'js/config.js', 'js/update.js', 'js/demo.js', 'js/shared.js', 'js/app.js', 'js/admin.js',
