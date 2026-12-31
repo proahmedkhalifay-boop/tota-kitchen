@@ -690,6 +690,9 @@
     }
   }
 
+  /* للاختبار والتشخيص فقط */
+  window.__totaWa = openWhatsApp;
+
   /* ---------- analytics ---------- */
   function oncePerSession(key) {
     try {
