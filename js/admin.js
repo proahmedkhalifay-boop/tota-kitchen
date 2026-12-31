@@ -5,7 +5,7 @@
   var sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
   var root = document.getElementById('admin');
   var S = { session: null, ready: false, tab: 'products', editing: null, busy: false, toast: null };
-  var D = { categories: [], products: [], recipes: [], works: [], reviews: [] };
+  var D = { categories: [], products: [], recipes: [], works: [], reviews: [], guests: [], settings: {}, codes: [], visits: [], views: [], searches: [] };
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -61,7 +61,13 @@
       sb.from('products').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
       sb.from('recipes').select('*').order('sort_order', { ascending: true }),
       sb.from('works').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
-      sb.from('reviews').select('*').order('created_at', { ascending: false })
+      sb.from('reviews').select('*').order('created_at', { ascending: false }),
+      sb.from('guest_works').select('*').order('created_at', { ascending: false }),
+      sb.from('settings').select('key,value'),
+      sb.from('discount_codes').select('*').order('created_at', { ascending: false }),
+      sb.from('site_visits').select('*').order('day', { ascending: false }).limit(60),
+      sb.from('product_views').select('*'),
+      sb.from('search_logs').select('*').order('created_at', { ascending: false }).limit(100)
     ]).then(function (r) {
       var err = r.map(function (x) { return x.error; }).filter(Boolean)[0];
       if (err) showToast('مشكلة في تحميل البيانات: ' + (err.message || ''), true);
@@ -70,6 +76,13 @@
       D.recipes = r[2].data || [];
       D.works = r[3].data || [];
       D.reviews = r[4].data || [];
+      D.guests = r[5].data || [];
+      D.settings = {};
+      (r[6].data || []).forEach(function (row) { D.settings[row.key] = row.value; });
+      D.codes = r[7].data || [];
+      D.visits = r[8].data || [];
+      D.views = r[9].data || [];
+      D.searches = r[10].data || [];
     });
   }
 
@@ -80,7 +93,7 @@
       '<div><div class="t1">مطبخ توتا</div><div class="t2">لوحة التحكم</div></div>' +
       '<div class="sp"><a class="btn-sm" href="index.html" target="_blank" rel="noopener">المتجر ↗</a>' +
       '<button class="btn-sm danger" data-act="signout">خروج</button></div></div>';
-    var tabs = [['products', 'الأصناف'], ['categories', 'الأقسام'], ['recipes', 'الوصفات'], ['works', 'أعمالي'], ['reviews', 'التقييمات'], ['settings', 'الإعدادات و QR']];
+    var tabs = [['products', 'الأصناف'], ['categories', 'الأقسام'], ['recipes', 'الوصفات'], ['works', 'أعمالي'], ['reviews', 'التقييمات'], ['guests', 'اعرض شغلك'], ['stats', 'الإحصائيات'], ['settings', 'الإعدادات']];
     h += '<div class="tabs no-print">' + tabs.map(function (t) {
       return '<button data-act="tab" data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
     }).join('') + '</div>';
@@ -96,6 +109,8 @@
     if (S.tab === 'recipes') return recipesHTML();
     if (S.tab === 'works') return worksHTML();
     if (S.tab === 'reviews') return reviewsHTML();
+    if (S.tab === 'guests') return guestsHTML();
+    if (S.tab === 'stats') return statsHTML();
     if (S.tab === 'settings') return settingsHTML();
     return productsHTML();
   }
@@ -390,6 +405,63 @@
     return h;
   }
 
+  /* ---------- guests ---------- */
+  function guestsHTML() {
+    var pend = D.guests.filter(function (g) { return g.status === 'pending'; });
+    var appr = D.guests.filter(function (g) { return g.status === 'approved'; });
+    var rej = D.guests.filter(function (g) { return g.status === 'rejected'; });
+    function card(g, kind) {
+      var img = (g.images && g.images[0]) || '';
+      var phone = String(g.phone || '').replace(/\D/g, '');
+      return '<div class="list-item"><img src="' + esc(img) + '" alt="">' +
+        '<div class="li-main"><div class="li-name">' + esc(g.name) + (phone ? ' · <span dir="ltr">' + esc(phone) + '</span>' : '') + '</div>' +
+        (g.caption ? '<div class="li-sub">' + esc(g.caption) + '</div>' : '') +
+        '<div class="li-sub">' + new Date(g.created_at).toLocaleDateString('ar-EG') + ' · ' + (g.images || []).length + ' صورة</div></div>' +
+        '<div class="li-actions">' +
+        (kind !== 'approved' ? '<button class="btn-sm primary" data-act="guest-set" data-id="' + g.id + '" data-val="approved">موافقة</button>' : '') +
+        (kind !== 'rejected' ? '<button class="btn-sm" data-act="guest-set" data-id="' + g.id + '" data-val="rejected">رفض</button>' : '') +
+        '<button class="btn-sm danger" data-act="del" data-kind="guest_works" data-id="' + g.id + '">حذف</button></div></div>';
+    }
+    var h = '<div class="panel"><h2>مستني موافقة (' + pend.length + ')</h2>' +
+      (pend.length ? pend.map(function (g) { return card(g, 'pending'); }).join('') : '<div class="empty"><span class="big">📥</span>مفيش طلبات جديدة.</div>') + '</div>';
+    h += '<div class="panel"><h2>معروض في المتجر (' + appr.length + ')</h2>' +
+      (appr.length ? appr.map(function (g) { return card(g, 'approved'); }).join('') : '<div class="empty">مفيش أعمال معروضة.</div>') + '</div>';
+    if (rej.length) h += '<div class="panel"><h2>مرفوض (' + rej.length + ')</h2>' + rej.map(function (g) { return card(g, 'rejected'); }).join('') + '</div>';
+    return h;
+  }
+
+  /* ---------- stats ---------- */
+  function statsHTML() {
+    var today = new Date().toISOString().slice(0, 10);
+    function sumVisits(days) {
+      var from = new Date(Date.now() - (days - 1) * 864e5).toISOString().slice(0, 10);
+      return D.visits.filter(function (v) { return v.day >= from; }).reduce(function (a, v) { return a + (v.visits || 0); }, 0);
+    }
+    var viewsTotal = D.views.reduce(function (a, v) { return a + (v.views || 0); }, 0);
+    var byProduct = {};
+    D.views.forEach(function (v) { byProduct[v.product_id] = (byProduct[v.product_id] || 0) + (v.views || 0); });
+    var topIds = Object.keys(byProduct).sort(function (a, b) { return byProduct[b] - byProduct[a]; }).slice(0, 8);
+    var h = '<div class="stats">' +
+      '<div class="stat"><b>' + sumVisits(1) + '</b><span>زيارة النهاردة</span></div>' +
+      '<div class="stat"><b>' + sumVisits(7) + '</b><span>آخر ٧ أيام</span></div>' +
+      '<div class="stat"><b>' + sumVisits(30) + '</b><span>آخر ٣٠ يوم</span></div>' +
+      '<div class="stat"><b>' + viewsTotal + '</b><span>مشاهدة صنف</span></div></div>';
+    h += '<div class="panel"><h2>أكتر الأصناف اتشافاً</h2>' +
+      (topIds.length ? '<div>' + topIds.map(function (id) {
+        var p = D.products.filter(function (x) { return x.id === id; })[0];
+        return '<div class="list-item"><div class="li-main"><div class="li-name">' + esc(p ? p.name : 'صنف محذوف') + '</div>' +
+          '<div class="li-sub">' + byProduct[id] + ' مشاهدة</div></div></div>';
+      }).join('') + '</div>' : '<div class="empty">لسه مفيش مشاهدات.</div>') + '</div>';
+    h += '<div class="panel"><h2>الناس بحثت على إيه</h2>' +
+      (D.searches.length ? '<div>' + D.searches.slice(0, 40).map(function (q) {
+        var zero = !q.results_count;
+        return '<div class="list-item"><div class="li-main"><div class="li-name">' + esc(q.term) + '</div>' +
+          '<div class="li-sub">' + new Date(q.created_at).toLocaleDateString('ar-EG') + (zero ? ' · <b style="color:#A3154A">مفيش نتيجة</b>' : ' · ' + q.results_count + ' نتيجة') + '</div></div>' +
+          '<div class="li-actions"><button class="btn-sm primary" data-act="add-from-search" data-term="' + esc(q.term) + '">ضيف صنف</button></div></div>';
+      }).join('') + '</div>' : '<div class="empty">لسه محدش بحث.</div>') + '</div>';
+    return h;
+  }
+
   /* ---------- settings ---------- */
   function settingsHTML() {
     var url = cfg.SITE_URL || location.origin + location.pathname.replace('admin.html', '');
@@ -403,7 +475,24 @@
       '<div class="panel"><h2>بيانات المتجر</h2>' +
       '<div class="field"><label>رقم واتساب</label><input value="' + esc(cfg.WHATSAPP || '') + '" readonly></div>' +
       '<div class="field"><label>حساب الدخول</label><input value="' + esc(S.session && S.session.user ? S.session.user.email : '') + '" readonly></div>' +
-      '<div class="hint">لتغيير رقم الواتساب أو اللينك: من ملف <code>js/config.js</code> في الريبو.</div></div>';
+      '<div class="hint">لتغيير رقم الواتساب أو اللينك: من ملف <code>js/config.js</code> في الريبو.</div></div>' +
+      '<div class="panel"><h2>صفحة «عن توتا»</h2>' +
+      '<div class="field"><label>القصة</label><textarea name="about_story" rows="3">' + esc(D.settings.about_story || '') + '</textarea></div>' +
+      '<div class="field"><label>مواعيد العمل</label><input name="about_hours" value="' + esc(D.settings.about_hours || '') + '"></div>' +
+      '<div class="field"><label>التوصيل والمناطق</label><input name="about_delivery" value="' + esc(D.settings.about_delivery || '') + '"></div>' +
+      '<div class="field"><label>رقم واتساب الصفحة</label><input name="about_phone" value="' + esc(D.settings.about_phone || '') + '" dir="ltr"></div>' +
+      '<button class="btn btn-primary" data-act="save-about" style="max-width:220px">حفظ الصفحة</button></div>' +
+      '<div class="panel"><h2>أكواد الخصم</h2>' +
+      '<div class="row" style="align-items:flex-end"><div class="field grow" style="margin:0"><label>الكود</label><input id="codeNew" placeholder="TOTA10" style="text-transform:uppercase"></div>' +
+      '<div class="field" style="margin:0;max-width:110px"><label>النسبة %</label><input id="codePct" type="number" min="1" max="90" value="10"></div>' +
+      '<div class="field" style="margin:0;max-width:170px"><label>ينتهي في</label><input id="codeEnd" type="date"></div>' +
+      '<div class="field" style="margin:0;max-width:110px"><label>أقصى استخدام</label><input id="codeMax" type="number" min="1" placeholder="بدون"></div>' +
+      '<button class="btn-sm primary" data-act="add-code">إضافة كود</button></div>' +
+      (D.codes.length ? '<div style="margin-top:12px">' + D.codes.map(function (c) {
+        return '<div class="list-item"><div class="li-main"><div class="li-name" dir="ltr">' + esc(c.code) + ' — ' + c.percent + '%</div>' +
+          '<div class="li-sub">استُخدم ' + c.used_count + (c.max_uses ? ' من ' + c.max_uses : '') + (c.expires_at ? ' · ينتهي ' + new Date(c.expires_at).toLocaleDateString('ar-EG') : '') + (c.is_active ? '' : ' · متوقف') + '</div></div>' +
+          '<div class="li-actions"><button class="btn-sm danger" data-act="del" data-kind="discount_codes" data-id="' + c.id + '">حذف</button></div></div>';
+      }).join('') + '</div>' : '<div class="empty" style="margin-top:10px">مفيش أكواد.</div>') + '</div>';
   }
 
   /* ---------- uploads ---------- */
@@ -462,6 +551,47 @@
       payload[el.getAttribute('data-field')] = el.getAttribute('data-val') === '1';
       sb.from('products').update(payload).eq('id', el.getAttribute('data-id')).then(function (res) {
         if (res.error) { showToast('مشكلة: ' + res.error.message, true); return; }
+        loadAll().then(render);
+      });
+      return;
+    }
+    if (act === 'guest-set') {
+      sb.from('guest_works').update({ status: el.getAttribute('data-val') }).eq('id', el.getAttribute('data-id')).then(function (res) {
+        if (res.error) { showToast('مشكلة: ' + res.error.message, true); return; }
+        showToast(el.getAttribute('data-val') === 'approved' ? 'تمت الموافقة ✓' : 'تم الرفض');
+        loadAll().then(render);
+      });
+      return;
+    }
+    if (act === 'add-from-search') {
+      S.editing = { type: 'product', data: { name: el.getAttribute('data-term'), images: [], sizes: [], is_active: true, sort_order: D.products.length } };
+      S.tab = 'products'; refreshTab(); return;
+    }
+    if (act === 'save-about') {
+      var box = document.getElementById('tabBody');
+      var pairs = ['about_story', 'about_hours', 'about_delivery', 'about_phone'].map(function (k) {
+        return { key: k, value: box.querySelector('[name="' + k + '"]').value };
+      });
+      sb.from('settings').upsert(pairs).then(function (res) {
+        if (res.error) { showToast('مشكلة: ' + res.error.message, true); return; }
+        showToast('تم حفظ صفحة «عن توتا» ✓');
+        loadAll().then(render);
+      });
+      return;
+    }
+    if (act === 'add-code') {
+      var code = (document.getElementById('codeNew').value || '').trim().toUpperCase();
+      var pct = Number(document.getElementById('codePct').value) || 0;
+      var end = document.getElementById('codeEnd').value;
+      var maxU = Number(document.getElementById('codeMax').value) || null;
+      if (!code || pct < 1) { showToast('اكتب الكود والنسبة', true); return; }
+      sb.from('discount_codes').insert({
+        code: code, percent: pct, is_active: true,
+        expires_at: end ? new Date(end + 'T23:59:59').toISOString() : null,
+        max_uses: maxU
+      }).then(function (res) {
+        if (res.error) { showToast('مشكلة: ' + (res.error.message || ''), true); return; }
+        showToast('تمت إضافة الكود ✓');
         loadAll().then(render);
       });
       return;

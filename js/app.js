@@ -4,8 +4,8 @@
   var cfg = window.TOTA_CONFIG || {};
   var app = document.getElementById('app');
   var sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
-  var state = { categories: [], products: [], works: [], recipes: [], top: [], ready: false, error: null, search: '' };
-  var ui = { gal: 0, size: 0, qty: 1, servings: 0 };
+  var state = { categories: [], products: [], works: [], recipes: [], top: [], settings: {}, guests: [], ready: false, error: null, search: '' };
+  var ui = { gal: 0, size: 0, qty: 1, servings: 0, code: '', codePercent: 0, codeMsg: '' };
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -65,7 +65,9 @@
       sb.from('products').select('*').eq('is_active', true).order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
       sb.from('works').select('*').eq('is_active', true).order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
       sb.from('recipes').select('*').eq('is_active', true).order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
-      sb.rpc('top_products', { p_limit: 6 })
+      sb.rpc('top_products', { p_limit: 6 }),
+      sb.from('settings').select('key,value'),
+      sb.from('guest_works').select('*').eq('status', 'approved').order('created_at', { ascending: false })
     ]).then(function (res) {
       var err = res.map(function (r) { return r.error; }).filter(Boolean)[0];
       if (err) throw err;
@@ -75,6 +77,9 @@
       state.recipes = res[3].data || [];
       var topRows = (res[4] && res[4].data) || [];
       state.top = topRows.map(function (r) { return r.product_id; }).filter(Boolean);
+      state.settings = {};
+      ((res[5] && res[5].data) || []).forEach(function (row) { state.settings[row.key] = row.value; });
+      state.guests = (res[6] && res[6].data) || [];
       state.ready = true;
     }).catch(function (e) {
       state.error = e && (e.message || e.hint) ? (e.message || e.hint) : 'تعذر تحميل البيانات';
@@ -172,6 +177,24 @@
         '<div class="grid">' + topItems.map(productCard).join('') + '</div></section>';
     }
 
+    if (state.guests.length) {
+      h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>أعمال الضيوف</h2>' +
+        '<a class="link-more" href="#/showcase">اعرض شغلك</a></div><div class="grid">' +
+        state.guests.slice(0, 4).map(function (g) {
+          var img = (g.images && g.images[0]) || ph(g.name);
+          var ph2 = String(g.phone || '').replace(/\D/g, '');
+          if (ph2.indexOf('0') === 0) ph2 = '2' + ph2;
+          return '<div class="card"><div class="thumb"><img loading="lazy" src="' + esc(img) + '" alt="' + esc(g.name) + '"></div>' +
+            '<div class="card-body"><div class="card-name">' + esc(g.name) + '</div>' +
+            (g.caption ? '<div class="card-unit">' + esc(g.caption) + '</div>' : '') +
+            (ph2 ? '<a class="btn btn-ghost" style="margin-top:8px;padding:9px;font-size:13px" href="https://wa.me/' + ph2 + '?text=' + encodeURIComponent('شفت شغلك في مطبخ توتا وعايز أطلب') + '" target="_blank" rel="noopener">كلم صاحب الشغل</a>' : '') +
+            '</div></div>';
+        }).join('') + '</div></section>';
+    } else {
+      h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>اعرض شغلك</h2></div>' +
+        '<a class="btn btn-ghost" href="#/showcase" style="max-width:320px">ارفع صور شغلك واعرضه هنا ↗</a></section>';
+    }
+
     if (works.length) {
       h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>آخر أعمالي</h2>' +
         '<a class="link-more" href="#/works">شوف الكل</a></div><div class="works-strip">' +
@@ -186,7 +209,7 @@
         recipes.map(recipeCard).join('') + '</div></section>';
     }
 
-    h += '<div class="footer">مطبخ توتا — حلويات بيتي ووصفات مصرية<br>للطلب: <span dir="ltr">01142307953</span></div>';
+    h += '<div class="footer"><a href="#/about" style="color:#8B0F3D;font-weight:700">عن توتا</a> · <a href="#/showcase" style="color:#8B0F3D;font-weight:700">اعرض شغلك</a><br>مطبخ توتا — حلويات بيتي ووصفات مصرية<br>للطلب: <span dir="ltr">01142307953</span></div>';
     return h;
   }
 
@@ -229,6 +252,7 @@
     var basePrice = sizes.length ? Number(sizes[Math.min(ui.size, sizes.length - 1)].price) || 0 : Number(p.price) || 0;
     var unit = sizes.length ? (sizes[Math.min(ui.size, sizes.length - 1)].label || p.unit || '') : (p.unit || '');
     var unitPrice = d ? Math.round(basePrice * (100 - d.pct)) / 100 : basePrice;
+    if (ui.codePercent) unitPrice = Math.round(unitPrice * (100 - ui.codePercent)) / 100;
     var total = unitPrice * ui.qty;
 
     var h = header() + '<a class="back" href="#/category/' + esc(p.category_id || '') + '">→ ' + esc(catName(p.category_id) || 'رجوع') + '</a>';
@@ -257,6 +281,10 @@
       }).join('') + '</div>';
     }
     h += '<div class="opt-label">الكمية</div><div class="qty"><button data-qty="-1" aria-label="أقل">−</button><span id="qtyVal">' + ui.qty + '</span><button data-qty="1" aria-label="أكتر">+</button></div>';
+    h += '<div class="opt-label">كود خصم</div><div style="display:flex;gap:8px">' +
+      '<input id="codeInput" placeholder="اكتب الكود هنا" style="flex:1;border:1px solid #F3DEE8;border-radius:12px;padding:11px 12px;font-family:inherit;font-size:14px">' +
+      '<button class="size-btn" id="codeBtn" style="padding:0 16px">تطبيق</button></div><div id="codeMsg" style="font-size:12.5px;margin-top:6px;color:#8C6A79">' +
+      (ui.codePercent ? '✅ كود ' + esc(ui.code) + ' — خصم إضافي ' + ui.codePercent + '%' : '') + '</div>';
     h += '<div class="total-row"><span>الإجمالي</span><b id="pdTotal">' + money(total) + '</b></div>';
     h += '<button class="btn btn-wa" id="orderBtn">اطلب على واتساب</button>';
     h += '<button class="btn btn-ghost" id="shareBtn" style="margin-top:10px">شارك الصنف ↗</button>';
@@ -326,6 +354,43 @@
     return h;
   }
 
+  function viewAbout() {
+    var st = state.settings || {};
+    var h = header() + '<a class="back" href="#/home">→ الرئيسية</a>';
+    h += '<article class="recipe-detail"><div class="recipe-hero"><img src="assets/logo.jpg" alt="مطبخ توتا"></div>' +
+      '<h1 class="pd-title">عن مطبخ توتا</h1>' +
+      '<p class="pd-desc">' + esc(st.about_story || 'مطبخ توتا — حلويات بيتي معمولة بإيدينا.') + '</p>';
+    h += '<h2 class="section-title" style="font-size:17px;margin-top:18px"><span class="dot"></span>مواعيد العمل</h2>' +
+      '<p class="pd-desc">' + esc(st.about_hours || '') + '</p>';
+    h += '<h2 class="section-title" style="font-size:17px;margin-top:18px"><span class="dot"></span>التوصيل</h2>' +
+      '<p class="pd-desc">' + esc(st.about_delivery || '') + '</p>';
+    h += '<a class="btn btn-wa" href="https://wa.me/' + String(st.about_phone || waNum()).replace(/\D/g, '') + '" target="_blank" rel="noopener">كلمني على واتساب</a>';
+    h += '</article>';
+    return h;
+  }
+
+  function viewShowcase() {
+    var h = header() + '<a class="back" href="#/home">→ الرئيسية</a>';
+    h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>اعرض شغلك</h2></div>' +
+      '<p style="font-size:13.5px;color:#8C6A79;line-height:1.9;margin-bottom:12px">لو انت كمان بتعمل حلويات أو أكل بيتي، ارفع صور شغلك هنا. هنراجعها وأول ما نوافق هتظهر في صفحة المتجر باسمك.</p>';
+    h += '<form class="rv-form" id="gwForm">' +
+      '<div class="field"><label>اسمك *</label><input name="name" maxlength="60" required placeholder="مثال: أم يوسف"></div>' +
+      '<div class="field"><label>رقم واتساب</label><input name="phone" inputmode="tel" maxlength="20" placeholder="01xxxxxxxxx"></div>' +
+      '<div class="field"><label>وصف قصير لشغلك</label><textarea name="caption" rows="3" maxlength="300" placeholder="بتعملي إيه؟ وحاجات تانية تحبي تقوليها"></textarea></div>' +
+      '<div class="field"><label>صور شغلك (١ لـ ٣ صور)</label><input type="file" name="images" accept="image/*" multiple></div>' +
+      '<button class="btn btn-primary" type="submit">ابعت شغلك للمراجعة</button><div id="gwMsg"></div></form></section>';
+    if (state.guests.length) {
+      h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>أعمال معروضة</h2></div><div class="grid">' +
+        state.guests.map(function (g) {
+          var img = (g.images && g.images[0]) || ph(g.name);
+          return '<div class="card"><div class="thumb"><img loading="lazy" src="' + esc(img) + '" alt="' + esc(g.name) + '"></div>' +
+            '<div class="card-body"><div class="card-name">' + esc(g.name) + '</div>' +
+            (g.caption ? '<div class="card-unit">' + esc(g.caption) + '</div>' : '') + '</div></div>';
+        }).join('') + '</div></section>';
+    }
+    return h;
+  }
+
   function viewWorks() {
     var h = header();
     h += '<section class="section"><div class="section-head"><h2 class="section-title"><span class="dot"></span>آخر أعمالي</h2></div>' +
@@ -356,10 +421,12 @@
     else if (r.path === 'recipes') html = viewRecipes();
     else if (r.path === 'recipe') html = viewRecipe(r.id);
     else if (r.path === 'works') html = viewWorks();
+    else if (r.path === 'about') html = viewAbout();
+    else if (r.path === 'showcase') html = viewShowcase();
     else html = viewHome();
 
     app.innerHTML = html;
-    var nav = { home: 'home', categories: 'categories', category: 'categories', product: 'categories', works: 'works', recipes: 'recipes', recipe: 'recipes' }[r.path] || 'home';
+    var nav = { home: 'home', categories: 'categories', category: 'categories', product: 'categories', works: 'works', recipes: 'recipes', recipe: 'recipes', about: 'home', showcase: 'works' }[r.path] || 'home';
     Array.prototype.forEach.call(document.querySelectorAll('.bottomnav a'), function (a) {
       a.classList.toggle('on', a.getAttribute('data-nav') === nav);
     });
@@ -379,6 +446,46 @@
         var nq = document.getElementById('q');
         if (nq) { nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length); }
       });
+    }
+    if (r.path === 'showcase') {
+      var gw = document.getElementById('gwForm');
+      if (gw) gw.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var msg = document.getElementById('gwMsg');
+        var name = (gw.name.value || '').trim();
+        if (name.length < 2) { msg.innerHTML = '<div class="notice err">اكتب اسمك.</div>'; return; }
+        var files = Array.prototype.slice.call(gw.images.files || []).slice(0, 3);
+        if (!files.length) { msg.innerHTML = '<div class="notice err">اختار صورة واحدة على الأقل.</div>'; return; }
+        msg.innerHTML = '<div class="notice">بنرفع الصور…</div>';
+        var urls = [];
+        var chain = Promise.resolve();
+        files.forEach(function (f) {
+          chain = chain.then(function () {
+            var ext = (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+            var path = 'guest/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+            return sb.storage.from('media').upload(path, f).then(function (res) {
+              if (res.error) throw res.error;
+              urls.push(sb.storage.from('media').getPublicUrl(path).data.publicUrl);
+            });
+          });
+        });
+        chain.then(function () {
+          return sb.from('guest_works').insert({
+            name: name,
+            phone: (gw.phone.value || '').trim(),
+            caption: (gw.caption.value || '').trim(),
+            images: urls,
+            status: 'pending'
+          });
+        }).then(function (res) {
+          if (res && res.error) { msg.innerHTML = '<div class="notice err">معلش، مابعتش. جرّب تاني.</div>'; return; }
+          gw.reset();
+          msg.innerHTML = '<div class="notice ok">وصلنا شغلك 🙏 هنراجعه وأول ما نوافق هيظهر في المتجر.</div>';
+        }).catch(function () {
+          msg.innerHTML = '<div class="notice err">معلش، مابعتناش. جرّب تاني.</div>';
+        });
+      });
+      return;
     }
     if (r.path === 'recipe') {
       Array.prototype.forEach.call(document.querySelectorAll('[data-serv]'), function (b) {
@@ -418,6 +525,21 @@
         render();
       });
     });
+    var codeBtn = document.getElementById('codeBtn');
+    if (codeBtn) codeBtn.addEventListener('click', function () {
+      var v = (document.getElementById('codeInput').value || '').trim();
+      var msg = document.getElementById('codeMsg');
+      if (!v) { msg.textContent = 'اكتب الكود الأول'; return; }
+      msg.textContent = 'بنتأكد من الكود…';
+      sb.rpc('check_code', { p_code: v }).then(function (res) {
+        var row = (res.data && res.data[0]) || null;
+        if (res.error || !row) { msg.textContent = 'مش عارفين نتأكد من الكود دلوقتي'; return; }
+        if (!row.ok) { ui.codePercent = 0; ui.code = ''; msg.textContent = '❌ ' + (row.reason || 'الكود مش شغال'); return; }
+        ui.code = row.code; ui.codePercent = row.percent;
+        var y = window.scrollY; render(); window.scrollTo(0, y);
+      });
+    });
+
     var orderBtn = document.getElementById('orderBtn');
     if (orderBtn) orderBtn.addEventListener('click', function () { orderOnWhatsApp(p); });
     var shareBtn = document.getElementById('shareBtn');
@@ -526,12 +648,14 @@
       'الكمية: ' + ui.qty,
       'السعر: ' + money(unit) + (ui.qty > 1 ? ' × ' + ui.qty + ' = ' + money(total) : ''),
       d ? 'عليه خصم ' + d.pct + '%' : null,
+      ui.codePercent ? 'كود خصم: ' + ui.code + ' (خصم ' + ui.codePercent + '%)' : null,
       img ? 'صورة الصنف: ' + img : null,
       'لينك الصنف: ' + productUrl(p)
     ].filter(Boolean);
     var text = lines.join('\n');
     var btn = document.getElementById('orderBtn');
     if (btn) btn.disabled = true;
+    if (ui.codePercent && ui.code) sb.rpc('use_code', { p_code: ui.code }).then(function () {}, function () {});
     function openWa() {
       if (btn) btn.disabled = false;
       window.open('https://wa.me/' + waNum() + '?text=' + encodeURIComponent(text), '_blank');
