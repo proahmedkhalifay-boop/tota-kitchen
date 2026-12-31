@@ -795,7 +795,7 @@
   /* رفع صورة التصميم بنسبة تقدم — بيشتغل حتى على نت ضعيف */
   function uploadDesignImage(file, onProgress) {
     return compressImg(file, 1400).then(function (body) {
-      var path = 'design/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
+      var path = 'guest/design/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
       var endpoint = cfg.SUPABASE_URL + '/storage/v1/object/media/' + path;
       return new Promise(function (resolve, reject) {
         var x = new XMLHttpRequest();
