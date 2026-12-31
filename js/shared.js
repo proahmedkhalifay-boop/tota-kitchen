@@ -38,7 +38,7 @@
         var v = inp.value;
         if (!v) return phText;
         try {
-          return new Date(v + 'T00:00:00').toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+          return new Date(v + 'T00:00:00').toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
         } catch (e) { return v; }
       }
       function sync() {

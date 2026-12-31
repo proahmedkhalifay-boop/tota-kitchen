@@ -545,7 +545,7 @@
       '<div class="panel"><h2>أكواد الخصم</h2>' +
       '<div class="row" style="align-items:flex-end"><div class="field grow" style="margin:0"><label>الكود</label><input id="codeNew" placeholder="TOTA10" style="text-transform:uppercase"></div>' +
       '<div class="field" style="margin:0;max-width:110px"><label>النسبة %</label><input id="codePct" type="number" min="1" max="90" value="10"></div>' +
-      '<div class="field" style="margin:0;max-width:170px"><label>ينتهي في</label><input id="codeEnd" type="date"></div>' +
+      '<div class="field" style="margin:0;max-width:200px"><label>ينتهي في</label><input id="codeEnd" type="date"></div>' +
       '<div class="field" style="margin:0;max-width:110px"><label>أقصى استخدام</label><input id="codeMax" type="number" min="1" placeholder="بدون"></div>' +
       '<button class="btn-sm primary" data-act="add-code">إضافة كود</button></div>' +
       (D.codes.length ? '<div style="margin-top:12px">' + D.codes.map(function (c) {

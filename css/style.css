@@ -570,3 +570,6 @@ a.sc-tile{display:block;text-decoration:none;color:inherit}
 }
 .dfield:focus-within .dfield-txt{border-color:#B5164E;box-shadow:0 0 0 3px rgba(181,22,78,.12)}
 .dfield input[type="date"]::-webkit-calendar-picker-indicator{opacity:0;cursor:pointer}
+.dfield .dfield-txt{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.dfield input[type="date"]:focus{outline:none}
+.dfield input[type="date"]::-webkit-datetime-edit{opacity:0}
