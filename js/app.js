@@ -1470,20 +1470,24 @@
         x.fillRect(ix, iy, iw, ih);
         cardDots(x, ix, iy, iw, ih, 0, '#EFB4CE', 0.55, 52, 5);
         var wm = logo || mark;
+        var wcx = ix + iw / 2, wcy = iy + ih / 2 - 46, ws = 250, wr = ws / 2 + 12;
         if (wm) {
-          var ws = 290;
-          x.globalAlpha = 0.95;
-          x.drawImage(wm, ix + iw / 2 - ws / 2, iy + ih / 2 - ws / 2 - 26, ws, ws);
-          x.globalAlpha = 1;
+          x.save();
+          x.beginPath();
+          x.arc(wcx, wcy, wr, 0, Math.PI * 2);
+          x.fillStyle = '#fff';
+          x.fill();
+          x.beginPath();
+          x.arc(wcx, wcy, ws / 2, 0, Math.PI * 2);
+          x.clip();
+          x.drawImage(wm, wcx - ws / 2, wcy - ws / 2, ws, ws);
+          x.restore();
         }
         x.direction = 'rtl';
         x.textAlign = 'center';
-        x.fillStyle = BURG;
-        x.font = '800 44px ' + F;
-        x.fillText('مطبخ توتا', ix + iw / 2, iy + ih / 2 + 196);
         x.fillStyle = '#A9748C';
-        x.font = '600 28px ' + F;
-        x.fillText('حلويات بيتي على ذوقك', ix + iw / 2, iy + ih / 2 + 242);
+        x.font = '700 32px ' + F;
+        x.fillText('حلويات بيتي على ذوقك', wcx, wcy + wr + 62);
       }
       x.restore();
 
