@@ -425,7 +425,8 @@
         '<button class="btn btn-ghost" id="addCartBtn" style="margin-top:10px">أضف للسلة 🛒</button>' +
         '<div id="addCartMsg" class="add-cart-msg" role="status" aria-live="polite"></div>';
     }
-    h += '<button class="btn btn-ghost" id="shareBtn" style="margin-top:10px">شارك الصنف ↗</button>';
+    h += '<button class="btn btn-ghost" id="shareBtn" style="margin-top:10px">شارك الصنف ↗</button>' +
+      '<button class="btn btn-ghost" id="cardBtn" style="margin-top:10px">اعمل كارت وشاركه 🖼️</button><div id="cardMsg"></div>';
     h += '<a class="btn btn-ghost" style="margin-top:10px" href="https://wa.me/' + waNum() + '" target="_blank" rel="noopener">كلمني على واتساب</a>';
     h += '</div></div>';
 
@@ -931,6 +932,8 @@
     if (orderBtn) orderBtn.addEventListener('click', function () { orderOnWhatsApp(p); });
     var shareBtn = document.getElementById('shareBtn');
     if (shareBtn) shareBtn.addEventListener('click', function () { shareProduct(p); });
+    var cardBtn = document.getElementById('cardBtn');
+    if (cardBtn) cardBtn.addEventListener('click', function () { cardBtn.disabled = true; cardBtn.textContent = 'بنعمل الكارت…'; shareCard(p).then(function () { cardBtn.disabled = false; cardBtn.textContent = 'اعمل كارت وشاركه 🖼️'; }); });
 
     loadReviews(p.id);
     var form = document.getElementById('rvForm');
@@ -995,6 +998,157 @@
   function productUrl(p) {
     return (cfg.SITE_URL || location.origin + location.pathname) + '#/product/' + p.id;
   }
+  /* ---------- كارت مشاركة بصورة ---------- */
+  function loadImg(src) {
+    return new Promise(function (resolve, reject) {
+      var im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = function () { resolve(im); };
+      im.onerror = reject;
+      im.src = src;
+    });
+  }
+  function buildShareCard(p) {
+    var W = 1080, H = 1350;
+    var cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    var x = cv.getContext('2d');
+    var d = discountOf(p);
+    var price = d ? d.now : Number(p.price) || 0;
+    var panelY = 720;
+    x.fillStyle = '#FDF7F1';
+    x.fillRect(0, 0, W, H);
+    var imgs = (p.images && p.images.length) ? p.images : [];
+    var drawRest = function () {
+      x.fillStyle = '#FFFFFF';
+      x.fillRect(0, panelY, W, H - panelY);
+      x.fillStyle = '#8B0F3D';
+      x.fillRect(0, panelY, W, 8);
+      x.direction = 'rtl';
+      x.textAlign = 'right';
+      x.fillStyle = '#3D0A20';
+      x.font = '800 62px Cairo, Arial, sans-serif';
+      var name = String(p.name || '').slice(0, 40);
+      x.fillText(name, W - 70, panelY + 130);
+      x.font = '600 38px Cairo, Arial, sans-serif';
+      x.fillStyle = '#8C6A79';
+      x.fillText((p.unit ? 'السعر / ' + p.unit : 'السعر'), W - 70, panelY + 195);
+      x.font = '800 76px Cairo, Arial, sans-serif';
+      x.fillStyle = '#B5164E';
+      x.fillText(money(price), W - 70, panelY + 290);
+      if (d) {
+        x.font = '700 34px Cairo, Arial, sans-serif';
+        x.fillStyle = '#8C6A79';
+        x.fillText('بدل ' + money(d.base) + ' — خصم ' + d.pct + '%', W - 70, panelY + 345);
+      }
+      x.font = '700 36px Cairo, Arial, sans-serif';
+      x.fillStyle = '#3D0A20';
+      x.fillText('مطبخ توتا — حلويات بيتي', W - 70, H - 175);
+      x.font = '600 32px Cairo, Arial, sans-serif';
+      x.fillStyle = '#8C6A79';
+      x.fillText('اطلب على واتساب: 01142307953', W - 70, H - 115);
+      x.textAlign = 'left';
+      x.direction = 'ltr';
+      x.fillStyle = '#FDEAF3';
+      x.fillRect(0, H - 60, W, 60);
+      x.fillStyle = '#8B0F3D';
+      x.font = '700 28px Cairo, Arial, sans-serif';
+      x.fillText('tota-kitchen', 70, H - 22);
+      resolveCard(cv);
+    };
+    function resolveCard(canvas) {
+      return new Promise(function (res) { canvas.toBlob(function (b) { res(b); }, 'image/png', 0.95); });
+    }
+    var jobs = [loadImg('assets/mark.png').catch(function () { return null; })];
+    if (imgs.length) jobs.push(loadImg(absUrl(imgs[0])).catch(function () { return null; }));
+    return Promise.all(jobs).then(function (loaded) {
+      var logo = loaded[0], photo = loaded[1];
+      if (photo) {
+        var scale = Math.max(W / photo.width, panelY / photo.height);
+        var dw = photo.width * scale, dh = photo.height * scale;
+        x.drawImage(photo, (W - dw) / 2, (panelY - dh) / 2, dw, dh);
+      } else {
+        x.fillStyle = '#F6C6DC';
+        x.fillRect(0, 0, W, panelY);
+      }
+      if (logo) {
+        x.save();
+        x.beginPath();
+        x.arc(W - 110, panelY + 70, 52, 0, Math.PI * 2);
+        x.closePath();
+        x.clip();
+        x.drawImage(logo, W - 162, panelY + 18, 104, 104);
+        x.restore();
+      }
+      return new Promise(function (res) {
+        x.fillStyle = '#FFFFFF';
+        x.fillRect(0, panelY, W, H - panelY);
+        x.fillStyle = '#8B0F3D';
+        x.fillRect(0, panelY, W, 8);
+        x.direction = 'rtl';
+        x.textAlign = 'right';
+        x.fillStyle = '#3D0A20';
+        x.font = '800 62px Cairo, Arial, sans-serif';
+        x.fillText(String(p.name || '').slice(0, 40), W - 200, panelY + 130);
+        x.font = '600 36px Cairo, Arial, sans-serif';
+        x.fillStyle = '#8C6A79';
+        x.fillText(p.unit ? 'السعر / ' + p.unit : 'السعر', W - 200, panelY + 192);
+        x.font = '800 74px Cairo, Arial, sans-serif';
+        x.fillStyle = '#B5164E';
+        x.fillText(money(price), W - 200, panelY + 285);
+        if (d) {
+          x.font = '700 32px Cairo, Arial, sans-serif';
+          x.fillStyle = '#8C6A79';
+          x.fillText('بدل ' + money(d.base) + ' — خصم ' + d.pct + '%', W - 200, panelY + 338);
+        }
+        x.font = '700 36px Cairo, Arial, sans-serif';
+        x.fillStyle = '#3D0A20';
+        x.fillText('مطبخ توتا — حلويات بيتي ووصفات مصرية', W - 70, H - 175);
+        x.font = '600 32px Cairo, Arial, sans-serif';
+        x.fillStyle = '#8C6A79';
+        x.fillText('اطلب على واتساب: 01142307953', W - 70, H - 115);
+        x.textAlign = 'left';
+        x.direction = 'ltr';
+        x.fillStyle = '#FDEAF3';
+        x.fillRect(0, H - 60, W, 60);
+        x.fillStyle = '#8B0F3D';
+        x.font = '700 26px Cairo, Arial, sans-serif';
+        x.fillText('tota-kitchen', 70, H - 22);
+        cv.toBlob(function (b) { res(b); }, 'image/png', 0.95);
+      });
+    });
+  }
+  function showCardPreview(url, name) {
+    var old = document.getElementById('cardModal');
+    if (old) old.remove();
+    var d = document.createElement('div');
+    d.id = 'cardModal';
+    d.className = 'card-modal';
+    d.innerHTML = '<div class="card-modal-in"><img src="' + url + '" alt="كارت ' + esc(name) + '">' +
+      '<div class="card-modal-actions"><a class="btn btn-primary" download="tota-' + encodeURIComponent(name) + '.png" href="' + url + '">تنزيل الكارت</a>' +
+      '<button class="btn btn-ghost" id="cardClose">إغلاق</button></div>' +
+      '<div class="card-hint">دوس مطوّل على الصورة في الموبايل تحفظها، أو استخدم «تنزيل الكارت».</div></div>';
+    document.body.appendChild(d);
+    d.addEventListener('click', function (e) { if (e.target === d) d.remove(); });
+    document.getElementById('cardClose').addEventListener('click', function () { d.remove(); });
+  }
+  function shareCard(p) {
+    buildShareCard(p).then(function (blob) {
+      if (!blob) throw new Error('no blob');
+      var file = new File([blob], 'tota-' + p.id.slice(0, 6) + '.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], text: p.name + ' من مطبخ توتا', title: p.name }).catch(function () {
+          showCardPreview(URL.createObjectURL(blob), p.name);
+        });
+        return;
+      }
+      showCardPreview(URL.createObjectURL(blob), p.name);
+    }).catch(function () {
+      var msg = document.getElementById('cardMsg');
+      if (msg) msg.innerHTML = '<div class="notice err">معلش، الكارت مطلعش. جرّب تاني.</div>';
+    });
+  }
+
   function shareProduct(p) {
     var d = discountOf(p);
     var price = d ? d.now : Number(p.price) || 0;
