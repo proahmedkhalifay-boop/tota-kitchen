@@ -477,6 +477,7 @@
         '<button class="btn-sm danger" data-act="del" data-kind="reviews" data-id="' + r.id + '">حذف</button></div></div>';
     }
     var h = addRevForm();
+    h += '<div class="hint" style="margin:0 0 12px">قسم «آراء العملاء» في الرئيسية بيظهر لوحده أول ما يبقى فيه رأي معتمد واحد. وتقدر تختار أنهي آراء تظهر فيه من تاب «الإعدادات».</div>';
     h += '<div class="panel"><h2>تقييمات مستنية موافقة (' + pend.length + ')</h2>' +
       (pend.length ? pend.map(function (r) { return row(r, false); }).join('') : '<div class="empty"><span class="big">✅</span>مفيش تقييمات مستنية.</div>') + '</div>';
     h += '<div class="panel"><h2>تقييمات ظاهرة (' + ok.length + ')</h2>' +
@@ -749,7 +750,7 @@
       '<label class="switch" style="margin:14px 0 8px"><input type="checkbox" id="homeRevOn" ' + (on('home_reviews_on') ? 'checked' : '') + '> قسم آراء العملاء في الرئيسية</label>' +
       '<label class="switch" style="margin:6px 0"><input type="checkbox" id="manualRevOn" ' + (on('manual_reviews_on') ? 'checked' : '') + '> الآراء اللي بضيفها بنفسي تظهر في الموقع</label>' +
       '<label class="switch" style="margin:6px 0 8px"><input type="checkbox" id="coverPhone" ' + (on('review_cover_phone') ? 'checked' : '') + '> طمس أرقام التليفون في سكرين المحادثات (تنبيه قبل الحفظ)</label>' +
-      '<div class="hint">يظهر تلقائيًا أول ما يبقى فيه تقييمين موافق عليهم على الأقل. تختار أنهي تقييمات تظهر من تاب «التقييمات».</div>' +
+      '<div class="hint">يظهر تلقائيًا أول ما يبقى فيه رأي معتمد واحد. تختار أنهي آراء تظهر من تاب «التقييمات».</div>' +
       '<label class="switch" style="margin:14px 0 8px"><input type="checkbox" id="calcOn" ' + (on('calc_on') ? 'checked' : '') + '> حاسبة الكمية للمناسبات</label>' +
       '<div class="grid2"><div class="field"><label>حصة الفرد (بالجرام)</label><input id="calcGrams" type="number" min="50" max="500" step="10" value="' + esc(Number(D.settings.grams_per_person) || 150) + '"><div class="hint">١٥٠ جرام للفرد = حوالي ٦ أفراد لكل كيلو.</div></div>' +
       '<div class="field"><label>عدد الأفراد الافتراضي</label><input id="calcPeople" type="number" min="1" max="500" value="' + esc(Number(D.settings.calc_default_people) || 20) + '"></div></div>' +
