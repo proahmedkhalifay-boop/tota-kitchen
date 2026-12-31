@@ -1058,13 +1058,13 @@
         x.font = '600 32px Cairo, Arial, sans-serif';
         x.fillStyle = '#8C6A79';
         x.fillText('اطلب على واتساب: 01142307953', W - 70, H - 115);
-        x.textAlign = 'left';
-        x.direction = 'ltr';
+        x.textAlign = 'right';
+        x.direction = 'rtl';
         x.fillStyle = '#FDEAF3';
         x.fillRect(0, H - 60, W, 60);
         x.fillStyle = '#8B0F3D';
         x.font = '700 26px Cairo, Arial, sans-serif';
-        x.fillText('tota-kitchen', 70, H - 22);
+        x.fillText('مطبخ توتا — حلويات بيتي ووصفات مصرية', W - 70, H - 21);
         if (logo) {
           x.save();
           x.beginPath();
