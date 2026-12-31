@@ -1537,10 +1537,13 @@
       x.font = '900 96px ' + F;
       x.fillText(money(price), rightX, priceY);
 
-      x.fillStyle = MUTED;
-      x.font = '600 32px ' + F;
-      x.textAlign = 'left';
-      x.fillText(p.unit ? 'السعر / ' + p.unit : 'السعر', leftX, priceY - 6);
+      var unitWord = /كيلو|كجم|كيلوجرام|قطعة|قطعه|علبة|علبه|باكت|حبة|حبه|لتر|كوب/.test(String(p.unit || '')) ? String(p.unit).trim() : '';
+      if (unitWord) {
+        x.fillStyle = MUTED;
+        x.font = '600 32px ' + F;
+        x.textAlign = 'left';
+        x.fillText('السعر / ' + unitWord, leftX, priceY - 6);
+      }
 
       /* زر واتساب + سطر المحل */
       var pillW = 720, pillH = 96, pillX = (W - pillW) / 2, pillY = 1186;
