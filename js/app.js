@@ -481,6 +481,24 @@
     bind(r);
   }
 
+  function jumpTo(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    var y = el.getBoundingClientRect().top + (window.pageYOffset || document.documentElement.scrollTop) - 8;
+    try { window.scrollTo({ top: y, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, y); }
+    setTimeout(function () {
+      if (Math.abs((window.pageYOffset || 0) - y) > 40) window.scrollTo(0, y);
+    }, 420);
+    var f = el.querySelector('input:not([type=hidden]),textarea,select');
+    if (f) setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); } }, 480);
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-scroll]') : null;
+    if (!b) return;
+    e.preventDefault();
+    jumpTo(b.getAttribute('data-scroll'));
+  }, true);
+
   function bind(r) {
     var q = document.getElementById('q');
     if (q) {
@@ -494,12 +512,6 @@
         if (nq) { nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length); }
       });
     }
-    Array.prototype.forEach.call(document.querySelectorAll('[data-scroll]'), function (b) {
-      b.addEventListener('click', function () {
-        var el = document.getElementById(b.getAttribute('data-scroll'));
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
-    });
     if (r.path === 'showcase') {
       var gw = document.getElementById('gwForm');
       if (gw) gw.addEventListener('submit', function (e) {
