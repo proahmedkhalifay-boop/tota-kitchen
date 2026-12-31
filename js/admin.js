@@ -501,7 +501,7 @@
       '<div class="field"><label>الكلام</label><textarea id="rvText" rows="3" maxlength="400">' + esc(e.comment || '') + '</textarea></div>' +
       '<div class="field"><label>الصنف (اختياري)</label><select id="rvProd">' + opts + '</select></div>' +
       '<div class="field"><label>سكرين المحادثة (اختياري)</label>' +
-        '<input type="file" id="rvFile" accept="image/*">' +
+        '<input type="file" id="rvFile" class="rv-file" accept="image/*" title="ارفع صورة">' +
         '<div class="rv-thumb-box" id="rvThumbBox">' + thumb + '</div>' +
       '</div>' +
       '<div class="rv-form-actions">' +
